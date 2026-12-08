@@ -1,0 +1,1395 @@
+[
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "jwt-secret-validator-published-value-denylist-incomplete",
+    "title": "JwtSecretValidator accepts JWT_SECRET/JWT_PEPPER values published in the repository, so a deployment reusing an old default boots with a public HS256 signing key",
+    "description": "The boot-time guard JwtSecretValidator is the control behind the documented invariant that every value once committed is rejected at startup (SECURITY.md:25-26, SECURITY.md:72, the limitation table at SECURITY.md:91, README.md:759). It refuses only four exact literals - the two CI test values and the two 2026 CI rotation values (JwtSecretValidator.java:12-16) - the seven-alternative PLACEHOLDER regex (19-21) and a minimum length (constructor, 25-26), so any published value that is long enough and matches neither list still starts the application. A bounded probe of the real validator (agents/h8b-deploy/artifacts/probe-summary.txt, independently re-run by this verifier) observed: secret [default-secret-key-very-long-for-hmac-sha256-change-in-prod] ACCEPTED, secret [votre-cle-secrete-jwt-tres-longue-minimum-32-caracteres-pour-hs256] ACCEPTED, [...-pour-hs512] ACCEPTED, secret [secret-key-very-long-for-hmac-sha256-1234567890] ACCEPTED, pepper [default-pepper-secret-change-in-production] ACCEPTED, pepper [votre-pepper-secret-pour-hash-refresh-token-change-in-prod] ACCEPTED, pepper [your-16+-char-production-pepper] (the README production docker run example, README.md:332-333) ACCEPTED; the four COMPROMISED values and both README dev values were rejected in the same run, and README.md:332's production secret example is refused only because it is 31 characters long. These are values the repository published before the env-var-only configuration: the French property defaults at de781f8^ (application.properties:18-19), the English @Value fallbacks de781f8 replaced (JwtService, UserService), and the older hardcoded secret of 7a1db92..e0cf607. The consequence if a deployment kept one: the HS256 key is public and the role is read from the token (JwtAuthenticationFilter:52-53 turns role=ADMIN into ROLE_ADMIN without reloading the user), so any reader of the repository can mint an ADMIN access token (SECURITY.md:70-71); a public pepper is concatenated to every password before BCrypt (UserService:171,82), removing the secret ingredient from every stored hash. The decisive fact - which values the deployed instance actually holds - is not source-observable (no committed manifest fixes them), and SECURITY.md:73 encourages keeping the old pepper so that password hashes survive the upgrade, so this record is needs_validation rather than confirmed.",
+    "claimed_root_cause": "The published-value rejection is a hand-maintained denylist that was never extended to the values it exists to catch. JwtSecretValidator was introduced in the Java/Spring migration 2bc5e82 (2026-10-10) with only the two CI test values; 04ba928 (2026-11-18) added the two 2026 rotation values and the seven-alternative PLACEHOLDER regex but not the pre-e0cf607 hardcoded secret, the English @Value fallbacks and French property defaults de781f8 (2026-02-21) had replaced, or the README production pepper. All of those satisfy the length check and match neither list (the README production secret survives only because its 31 characters fail the length check), so copying one into JWT_SECRET/JWT_PEPPER starts the application with a published value.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "nml-ms/src/main/resources/application.properties",
+        "line": 43,
+        "scope": "jwt.secret / jwt.pepper binding",
+        "description": "Production bootstrap binds the signing key and pepper to JWT_SECRET/JWT_PEPPER (application.properties:43-44, application-prod.properties:23-24) with no default, so the operator-supplied value is exactly what the startup guard receives."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/JwtSecretValidator.java",
+        "line": 23,
+        "scope": "JwtSecretValidator constructor",
+        "description": "Spring scans this @Component during context startup and calls validate() on the secret (min 32, line 25) and the pepper (min 16, line 26); a throw here aborts the boot."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/JwtSecretValidator.java",
+        "line": 33,
+        "scope": "validate(): published-value rejection",
+        "description": "Rejection happens only for the four COMPROMISED strings (12-16) or the seven-alternative PLACEHOLDER regex (19-21), so a previously published secret/pepper that is at least the minimum length and contains none of those substrings starts the application."
+      },
+      {
+        "kind": "sink",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/JwtService.java",
+        "line": 30,
+        "scope": "Keys.hmacShaKeyFor(secret.getBytes(UTF_8))",
+        "description": "The accepted secret becomes the HMAC key used by signWith for every access and refresh token (lines 49 and 65); JwtAuthenticationFilter:52-53 maps the token's role claim to ROLE_ADMIN, and UserService:171,82 concatenates the accepted pepper to the password before BCrypt. A publicly known secret at this sink means forgeable ADMIN tokens; a public pepper weakens every stored hash."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "SECURITY.md",
+        "line": 25,
+        "description": "The control's own description: JwtSecretValidator refuses to start with a secret shorter than 32 characters, a pepper shorter than 16, or a value previously published in this repository."
+      },
+      {
+        "file": "SECURITY.md",
+        "line": 72,
+        "description": "Operator instruction repeats the invariant: every value that was once committed is rejected at startup."
+      },
+      {
+        "file": "SECURITY.md",
+        "line": 91,
+        "description": "Known-limitations table lists 'Secrets committed in history / Old values are public' with 'Rejected at startup by JwtSecretValidator' as the mitigation, which the probe disproves for the published values."
+      },
+      {
+        "file": "README.md",
+        "line": 759,
+        "description": "Public claim: the application fails to start when either secret uses a value published in this repository's history."
+      },
+      {
+        "file": "README.md",
+        "line": 333,
+        "description": "The production docker run example sets JWT_PEPPER to your-16+-char-production-pepper; that published literal is ACCEPTED (probe), while the paired secret on line 332 is refused only because it is 31 characters long."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/JwtSecretValidator.java",
+        "line": 12,
+        "description": "COMPROMISED holds exactly four values: the two CI test values (test-secret-key-for-ci-at-least-32-chars-long, test-pepper-value-for-ci-tests-only) and the two 2026 CI rotation values (ci-jwt-secret-rotated-2026-not-for-production, ci-pepper-rotated-2026). The README dev values are not in this set (the PLACEHOLDER regex rejects them); no historical default appears in either list."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/JwtSecretValidator.java",
+        "line": 19,
+        "description": "PLACEHOLDER matches do-not-use|dev-only|change-?me|placeholder|example|sample|not-for-production; it misses 'default-...-change-in-prod', 'votre-cle-...' and 'your-...' style values."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/JwtSecretValidator.java",
+        "line": 18,
+        "description": "The comment records the intent ('Refus par défaut : le dépôt publie des exemples de dev, une liste noire seule les laisse passer') but the list was never completed."
+      },
+      {
+        "file": "nml-ms/src/test/java/com/mg/nmlonline/config/JwtSecretValidatorTest.java",
+        "line": 13,
+        "description": "The only regression test exercises the two README dev values (rejected by the regex) and the two CI test values (in COMPROMISED), plus a random UUID pair; no historical default, README production literal or rotation value is covered, so the gap is invisible to CI."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/JwtAuthenticationFilter.java",
+        "line": 52,
+        "description": "The filter turns the token's role claim into ROLE_ADMIN (line 53) without reloading the user from the database, so a token minted with a published secret grants administrator authority."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/UserService.java",
+        "line": 171,
+        "description": "applyPepper concatenates the pepper to the raw password (line 171) and line 82 BCrypt-encodes the result, so a published pepper removes the secret ingredient from every stored hash."
+      },
+      {
+        "file": "agents/h8b-deploy/artifacts/probe-summary.txt",
+        "line": 11,
+        "description": "Promoted probe output: the default fallback secret and pepper, both French secret variants, a shortened French variant and the README production pepper are ACCEPTED, while the README dev secret and the CI secret are rejected."
+      }
+    ],
+    "blockers": [
+      "Which JWT_SECRET/JWT_PEPPER a live deployment uses is not source-observable: no committed compose file, Helm chart, .env, workflow variable or entrypoint pins them (only the placeholder README examples exist), so the record cannot prove that a running instance holds one of the published literals.",
+      "Whether the operator generated a random value or copied a published one is deployment history. The repository's prod profile first appears in b373dec (2026-06-26), after de781f8 (2026-02-21) removed the defaults, so a deployment following the documented path could not inherit them into a persistent database across the switch; reuse requires copying an old value (or having run a pre-de781f8 deployment with external datasource overrides), and only the pepper has a documented compatibility motive (SECURITY.md:73: keep it stable or every stored password is invalidated).",
+      "Whether the repository is publicly readable, which makes the historical literals attacker-known, is a hosting fact; SECURITY.md:91 itself classifies old values as public, but repository visibility determines who can read them."
+    ],
+    "validation_plan": {
+      "local": "Deterministic failing regression test (independently reproduced by this verifier): the corpus is the exact literals published by git history - `git log --all -p -S'hmac-sha256' -- '*.java' '*.properties'` and `git log --all -p -S'jwt.pepper' -- '*.properties'` - plus README.md:86-91, 230-231 and 332-333: default-secret-key-very-long-for-hmac-sha256-change-in-prod, votre-cle-secrete-jwt-tres-longue-minimum-32-caracteres-pour-hs256, votre-cle-secrete-jwt-tres-longue-minimum-32-caracteres-pour-hs512, secret-key-very-long-for-hmac-sha256-1234567890, default-pepper-secret-change-in-production, votre-pepper-secret-pour-hash-refresh-token-change-in-prod, your-16+-char-production-pepper. Assert that new JwtSecretValidator(<published secret>, <random pepper>) and new JwtSecretValidator(<random secret>, <published pepper>) throw IllegalArgumentException. The probe was run without Maven inside the sandbox: javac (JDK 25) on the current JwtSecretValidator.java with spring-beans/spring-context/spring-core 7.0.9 on the classpath, then a main that prints ACCEPTED/rejected. Today it prints ACCEPTED for all seven literals above and rejected for the four COMPROMISED values, both README dev values and your-32+-char-production-secret (length only), so the regression test fails as expected. Command shape: sandbox-run.sh v4b-jwt-denylist 'cd /tmp/work && javac -cp <spring jars> -d classes src/com/mg/nmlonline/config/JwtSecretValidator.java src/Probe.java && java -cp classes:<spring jars> Probe'.",
+      "deployment": "Owner-observed, non-destructive: read the effective JWT_SECRET and JWT_PEPPER of the running container (docker inspect / orchestrator secret store / process environment) and compare them verbatim with the seven literals above, recording only match/no-match and never the live value. If JWT_SECRET matches a published literal, the instance is affected: rotate it to a fresh random value of at least 32 characters (all existing access and refresh tokens are invalidated) and treat tokens issued under the old key as forgeable. If JWT_PEPPER matches, the stored hashes were computed over password+public pepper; the legacy rehash path upgrades only hashes made without a pepper (UserService:69-75), so a pepper change forces a password reset - schedule it as a coordinated reset. If neither matches, the deployment is unaffected, but the documented invariant is still false for any future copy of a published value, so complete or replace the denylist independently."
+    }
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "nml-ms/PlayerService.delete:foreign-units-in-owned-sectors",
+    "title": "Supprimer un joueur détruit les unités des autres joueurs stationnées dans ses secteurs",
+    "description": "Un administrateur de partie (ADMIN plateforme, ou MJ du plateau via DELETE /api/admin/players/{id} ou via l'import qui remplace un homonyme) supprime le joueur A. PlayerService.delete retire d'abord toutes les CombatEntity dont player_id = A, puis appelle SectorService.removePlayerFromSectors(A) : pour chaque secteur possédé par A, la méthode parcourt sector.getArmy() et appelle em.remove sur CHAQUE unité, sans filtrer par player_id, avant de vider l'armée et de remettre le propriétaire à neutre. Les unités d'autres joueurs présentes dans ces secteurs — état de jeu atteignable en cours de résolution d'un tour ou après une bataille non décisive (attaquant survivant resté dans un secteur contesté) — sont donc supprimées avec leurs lignes unit_equipments (FK ON DELETE CASCADE, V5) et les objets équipés correspondants. Le contrôle de propriété (player ↔ player) qui protège les autres mutations ne s'applique pas à cette suppression en cascade.",
+    "root_cause": "SectorService.removePlayerFromSectors supprime l'armée entière des secteurs possédés par le joueur supprimé au lieu de ne supprimer que les combat_entities dont playerId égale le joueur supprimé, alors que PlayerService.delete a déjà supprimé toutes ses entités par playerId.",
+    "intended_behavior": "Supprimer le joueur A doit supprimer la ligne Player de A, ses CombatEntity (unités, personnage, véhicules, bâtiments), son inventaire/ressources/actions, et rendre ses secteurs neutres ; les unités des autres joueurs qui se trouvent dans ces secteurs doivent rester en place, conformément à la règle d'isolation joueur ↔ joueur (les services vérifient la propriété avant toute mutation d'un état privé).",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/AdminController.java",
+        "line": 197,
+        "scope": "DELETE /api/admin/players/{id}",
+        "description": "Endpoint admin protégé par hasAnyRole('ADMIN','INSTANCE_ADMIN') au niveau classe ; le MJ est confiné au plateau sélectionné par BoardScopeFilter, puis appelle adminService.deletePlayer(id)."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/AdminService.java",
+        "line": 395,
+        "scope": "AdminService.deletePlayer",
+        "description": "Charge le joueur ciblé puis délègue à playerService.delete(playerId) dans la même transaction (également atteint par importPlayer qui supprime le joueur homonyme avant de le recréer)."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/PlayerService.java",
+        "line": 205,
+        "scope": "PlayerService.delete",
+        "description": "Après avoir supprimé toutes les CombatEntity du playerId (lignes 201-204) et avant de supprimer la ligne Player, appelle sectorService.removePlayerFromSectors(id)."
+      },
+      {
+        "kind": "sink",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/SectorService.java",
+        "line": 39,
+        "scope": "SectorService.removePlayerFromSectors",
+        "description": "Pour chaque secteur du joueur, itère sector.getArmy() et exécute em.remove(unit) sur toutes les unités sans condition de playerId, puis sector.getArmy().clear() et remise à zéro des stats du secteur."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/PlayerService.java",
+        "line": 201,
+        "description": "La requête 'select e from CombatEntity e where e.playerId = :id' supprime déjà toutes les entités du joueur ciblé : la boucle par secteur n'est pas nécessaire pour ses propres unités, elle n'existe que pour les autres."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/SectorService.java",
+        "line": 40,
+        "description": "em.remove(unit) sans test de getPlayerId() : n'importe quelle unité présente dans le secteur du joueur supprimé est détruite."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/model/sector/Sector.java",
+        "line": 79,
+        "description": "Sector.army est une @OneToMany(mappedBy = \"sector\") sans filtre de propriétaire : elle contient les unités de tous les joueurs localisées dans le secteur."
+      },
+      {
+        "file": "nml-ms/src/main/resources/db/migration/V5__unit_equipments_fk_cascade.sql",
+        "line": 27,
+        "description": "La FK unit_equipments.unit_id → combat_entities(id) est ON DELETE CASCADE : quand l'unité d'un tiers est supprimée, ses équipements disparaissent aussi (rows unit_equipments), sans trace ni restauration possible."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/CombatService.java",
+        "line": 476,
+        "description": "removeCasualties ne retire que les entités présentes avant la bataille et absentes des survivants : un attaquant survivant reste dans le secteur du défenseur, ce qui rend l'état prérequis courant en fin de résolution."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authorization_role",
+        "description": "Le demandeur est ADMIN plateforme, ou MJ du plateau (ligne board_admins → ROLE_INSTANCE_ADMIN pour la requête dont X-Board-Id est ce plateau)."
+      },
+      {
+        "kind": "data_state",
+        "description": "Au moins une unité d'un autre joueur est localisée dans un secteur possédé par le joueur supprimé (état normal en cours de tour : attaque, standoff, ou survivant resté dans un secteur contesté)."
+      },
+      {
+        "kind": "user_interaction",
+        "description": "L'administrateur supprime le joueur (DELETE /api/admin/players/{id}) ou importe un JSON de joueur dont le nom correspond à un joueur existant, puisque l'import supprime l'homonyme avant de le recréer."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Administrateur de la partie (ADMIN plateforme, ou MJ du plateau avec X-Board-Id de sa partie), agissant sur une partie où des unités d'un autre joueur occupent un secteur du joueur ciblé.",
+      "payloads": [
+        "DELETE /api/admin/players/2\nX-Board-Id: 2",
+        "POST /api/admin/players/import (multipart, fichier lurio.json, champ name = lurio)\nX-Board-Id: 2"
+      ],
+      "instructions": [
+        "Se placer sous PostgreSQL 14 embarqué + Flyway (profil test) pour reproduire la chaîne réelle.",
+        "Persister une unité appartenant au joueur B (nursek) dans un secteur possédé par le joueur A (lurio) : Sector 13, new Unit(0.0, UnitClass.TIREUR), setPlayerId(B), setSector(secteur), EntityManager.persist + flush.",
+        "Appeler AdminService.deletePlayer(A.id) (équivalent transactionnel de DELETE /api/admin/players/{id}).",
+        "Flush puis EntityManager.clear(), et vérifier que l'identifiant de l'unité de B existe encore : assertNotNull."
+      ],
+      "observed_result": "Reproduction indépendante confirmée sous le sandbox (PostgreSQL 14 embarqué + Flyway, 47 migrations, profil test) : un ADMIN plateforme (testadmin) a envoyé DELETE /api/admin/players/2 avec X-Board-Id: 2 ; la réponse HTTP est 200 et la ligne Player de lurio (id 2) a bien été supprimée ; l'unité du joueur nursek (id 3), persistée dans un secteur possédé par lurio, n'existait plus au contrôle suivant (AssertionFailedError: expected: not <null>). Même résultat que le run d'origine conservé dans agents/h3b-import/artifacts/persistence-delete-scope-check.log."
+    },
+    "remediation": {
+      "strategy": "Limiter la purge aux entités du joueur supprimé : ne retirer de sector.army que les unités dont playerId égale la cible (le reste de l'armée d'un tiers doit rester), remettre le secteur neutre sans détruire les unités étrangères, puis recalculer les stats du secteur à partir des entités restantes (les stats ne doivent plus compter les unités supprimées). Ajouter un test de non-régression qui persiste une unité d'un autre joueur dans un secteur du joueur supprimé et vérifie sa survie.",
+      "code_changes": [
+        {
+          "file_name": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/SectorService.java",
+          "fixed_code": "public void removePlayerFromSectors(Long playerId) {\n    List<Sector> playerSectors = sectorRepository.findByOwnerId(playerId);\n    for (Sector sector : playerSectors) {\n        for (Unit unit : new ArrayList<>(sector.getArmy())) {\n            if (playerId.equals(unit.getPlayerId())) {\n                sector.getArmy().remove(unit);\n                em.remove(unit);\n            }\n        }\n        sector.setOwnerId(null);\n        sector.setColor(\"#ffffff\");\n        sector.recalculateMilitaryPower();\n        sectorRepository.save(sector);\n    }\n}"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "low",
+        "reason": "Nécessite un rôle d'administration de la partie (ADMIN ou MJ) et la présence d'unités d'un tiers dans un secteur du joueur supprimé, état de jeu atteignable (survivant adverse resté dans un secteur contesté) mais non permanent."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "Perte irréversible des unités d'un autre joueur et des objets qu'elles portent (lignes unit_equipments supprimées en cascade), sans action du joueur concerné ; la seule atténuation est que le déclencheur est déjà administrateur de la partie."
+      },
+      "overall_severity": "low"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Chaîne de source complète (endpoint → AdminService → PlayerService → SectorService) et observation locale reproductible sur PostgreSQL 14 avec les migrations réelles ; aucune couche ne filtre par propriétaire avant em.remove. Reproduit indépendamment via le vrai endpoint HTTP en tant qu'ADMIN : l'unité d'un tiers a bien été supprimée avec la ligne du joueur ciblé."
+    }
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "nml-ms/auth/refresh-rotation-stale-user-merge-lost-update",
+    "title": "Refresh-token rotation rewrites a stale credentials row and silently reverts a concurrent password change",
+    "description": "POST /api/auth/refresh loads the credentials row (AuthController.java:228) and, after rotating the JWT, persists the same detached User object through userRepo.save (AuthController.java:251 -> UserService.java:182). Open-in-view is disabled and the two calls share no transaction, so save is an entity merge that writes every column of the snapshot taken before the rotation. If the owner commits PUT /api/profile/password between those two calls, the merge restores the pre-change BCrypt hash: the password change answered 204 while being undone, and the refresh session it was meant to revoke keeps working. The same write also restores a stale role, username and avatarUrl. Reproduced deterministically with the production methods in an embedded PostgreSQL 14 context: after updatePassword the stored hash is the new one, and after saveRefreshToken(snapshot, ...) the stored hash is the old one again, the new password no longer authenticates, the old one does, the committed username is reverted and the rotated refresh token resolves again.",
+    "root_cause": "UserService.saveRefreshToken and resetRefreshToken persist a caller-supplied, possibly stale detached User via a full-column merge instead of updating the three refresh columns in a transaction that re-reads the row; the credentials entity has no @Version (unlike Player.java:43 and Board.java:29) and the refresh path takes no lock, so a read-modify-write spanning a concurrent write loses that write (last writer wins on all columns).",
+    "intended_behavior": "A token rotation must only change refresh_token_hash, refresh_token_jti and refresh_token_expiry; a password change must revoke the refresh session (UserService.java:114-115, comment 'Un cookie refresh volé doit mourir avec l'ancien mot de passe') and must never be overwritten by a concurrent rotation; role, username and avatar changes must never be reverted by the token lifecycle.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/AuthController.java",
+        "line": 190,
+        "scope": "AuthController#refresh",
+        "description": "POST /api/auth/refresh (mapping at line 189) is permitAll and cookie-authenticated: reachable with only the refresh_token cookie; no bearer token and no server-side lock guard the handler."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/AuthController.java",
+        "line": 228,
+        "scope": "AuthController#refresh",
+        "description": "The credentials row is loaded through UserService.findByRefreshToken and becomes a detached snapshot (open-in-view off, repository transaction ends on return)."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/ProfileController.java",
+        "line": 42,
+        "scope": "ProfileController#updatePassword",
+        "description": "The owner's PUT /api/profile/password calls UserService.updatePassword (line 42; method mapping at line 39), which runs in its own transaction and commits the new hash plus the refresh-token reset between the rotation's read and its write."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/AuthController.java",
+        "line": 251,
+        "scope": "AuthController#refresh",
+        "description": "The rotation persists the snapshot taken at line 228 (after generating the new token at line 249)."
+      },
+      {
+        "kind": "sink",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/UserService.java",
+        "line": 182,
+        "scope": "UserService#saveRefreshToken",
+        "description": "userRepo.save(detached User) merges all columns; password, role, username and avatarUrl are written back from the stale snapshot and overwrite the committed values, while only the refresh columns were intended to change."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/UserService.java",
+        "line": 178,
+        "description": "saveRefreshToken takes the caller entity, mutates three fields and calls userRepo.save: no @Transactional reload, no targeted update."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/UserService.java",
+        "line": 107,
+        "description": "updatePassword is transactional and resets the refresh token (line 115), so the eviction it promises is committed before the racing merge."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/model/user/User.java",
+        "line": 13,
+        "description": "The credentials entity declares no @Version, so the merge cannot detect that its snapshot is stale."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/model/player/Player.java",
+        "line": 43,
+        "description": "@Version on Player (and Board.java:29) shows the codebase relies on optimistic locking for concurrently written entities, but not for credentials."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/UserService.java",
+        "line": 185,
+        "description": "resetRefreshToken repeats the same stale-merge pattern (used by the refresh-reuse revocation at AuthController.java:235 and by the logout at :333)."
+      },
+      {
+        "file": "SECURITY.md",
+        "line": 18,
+        "description": "Documented contract: every refresh rotates the token and replaying a rotated token revokes the session - the invariant this race defeats."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "The attacker holds a valid, unexpired refresh_token cookie for the victim account (stolen from the browser, a backup or a proxy) - exactly the credential the password change is meant to revoke."
+      },
+      {
+        "kind": "user_interaction",
+        "description": "The victim changes their password with PUT /api/profile/password, the standard reaction to a suspected session theft."
+      },
+      {
+        "kind": "timing_dependency",
+        "description": "One of the attacker's refresh requests must read the credentials row (AuthController.java:228) before the password-change commit and execute its merge write (AuthController.java:251) after that commit; the two calls run in separate transactions and no lock or version guards the row, and the gap between them contains the request's own BCrypt work. The per-address refresh grace cache (AuthController.java:204-214) returns a cached response for the same or the previous token for 3 seconds, so one source address rotates roughly once per 3 seconds while a fresh source address starts with empty throttle state; the password change answers 204, so the revert is silent."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "An attacker holding the victim's refresh_token cookie keeps the session alive with POST /api/auth/refresh while the victim tries to evict it with a password change.",
+      "payloads": [
+        "POST /api/auth/refresh\nCookie: refresh_token=<stolen refresh JWT>",
+        "PUT /api/profile/password\nAuthorization: Bearer <victim access token>\nContent-Type: application/json\n{\"currentPassword\":\"oldpass\",\"newPassword\":\"newpass456\"}",
+        "POST /api/login\nContent-Type: application/json\n{\"username\":\"<victim>\",\"password\":\"oldpass\"}"
+      ],
+      "instructions": [
+        "Hold a valid refresh_token cookie for the target account, rotate it, keep the newest cookie and retry after the per-address 3 s grace window (earlier retries with the same or the previous token only return the cached response); a fresh source address can start a rotation immediately.",
+        "While the loop runs, the victim changes the password: the endpoint answers 204 and the server commits the new BCrypt hash plus a refresh-token reset.",
+        "A rotation whose read (AuthController.java:228) preceded that commit and whose save (line 251) follows it merges the stale snapshot and rewrites the old hash: the next login with the old password succeeds and the refresh session survives the eviction."
+      ],
+      "observed_result": "Independently reproduced under the approved sandbox in an embedded PostgreSQL 14 Spring context using the production methods (no HTTP race needed; 1/1 green): a dummy account was created and a real refresh token T0 stored through the production path, then User snapshot = userService.findByRefreshToken(T0) - the exact read of AuthController.java:228 - returned the detached row. The victim side then committed userService.updateUsername(id, 'verify-renamed') and userService.updatePassword(id, 'oldpass123', 'newpass456'): the stored hash became the new BCrypt hash and the refresh columns became NULL. The following rotation write userService.saveRefreshToken(snapshot, hash(T1), T1.jti, T1.expiry) - exactly AuthController.java:251 - rewrote the row: the stored password hash equals the pre-change hash, the new password no longer authenticates, the old password authenticates again, the committed username reverted to its pre-change value, and userService.findByRefreshToken(T1) resolves again, so the session the password change revoked is live. The sequencing control before the stale write showed the new password working, the username updated and the refresh hash NULL. The HTTP-level interleaving itself is inferred from the separate transactions and the absence of a lock or version, not observed."
+    },
+    "remediation": {
+      "strategy": "Make the token lifecycle write only the three refresh columns inside a transaction that re-reads the row, so it can never persist other account fields. Smallest change: annotate the two UserService methods @Transactional and mutate a freshly loaded managed entity (dirty tracking then writes current, not stale, values). Alternative for a single UPDATE: add a @Modifying @Query update to UserRepository. Add the probe test from this report as the regression case; optionally add @Version to the credentials entity like Player and Board.",
+      "code_changes": [
+        {
+          "file_name": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/UserService.java",
+          "fixed_code": "    @Transactional\n    public void saveRefreshToken(User user, String refreshTokenHash, String refreshTokenJti, Long refreshTokenExpiry) {\n        User managed = requireUser(user.getId());\n        managed.setRefreshTokenHash(refreshTokenHash);\n        managed.setRefreshTokenJti(refreshTokenJti);\n        managed.setRefreshTokenExpiry(refreshTokenExpiry);\n    }\n\n    @Transactional\n    public void resetRefreshToken(User user) {\n        User managed = requireUser(user.getId());\n        managed.setRefreshTokenHash(null);\n        managed.setRefreshTokenJti(null);\n        managed.setRefreshTokenExpiry(null);\n    }\n"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "low",
+        "reason": "Requires a valid stolen refresh cookie plus the victim's password-change commit landing between the rotation's read (AuthController.java:228) and its merge write (AuthController.java:251), a gap that contains the request's own BCrypt work; the grace cache caps one source address to roughly one real rotation per 3 s (a fresh source address bypasses it) and the victim's 204 hides the revert, so the race is reachable but not certain."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "Defeats the documented eviction of a stolen refresh session (password change) and can revert a role, username or avatar change with the stale snapshot; the attacker keeps account access, but no cross-account data is read."
+      },
+      "overall_severity": "low"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Complete source trace from the permitAll refresh handler to the merge, plus an independent sandboxed PostgreSQL reproduction of the exact read/commit/write ordering with the production methods; only the HTTP-level interleaving is inferred, from the separate transactions and the absence of a lock or version on the credentials row."
+    }
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "nml-ms/board-state/unguarded-sector-ownership-write-paths",
+    "title": "Game master changes sector ownership through the legacy /api/boards endpoint and pending-capture resolve, bypassing the turn-lock, arbitration and eliminated-player guards",
+    "description": "An account holding per-game game-master authority (a board_admins row, granted ROLE_INSTANCE_ADMIN only for the selected board) can change any sector owner through PUT /api/boards/{boardId}/sectors/{sectorNumber}/owner even in states where the sanctioned writer PUT /api/admin/sectors/{sectorNumber}/owner refuses the same change: while the turn-resolution TurnLock is held, while an unresolved PendingCapture arbitration exists on the sector, and toward an eliminated player. The same account can also award a pending-capture sector through POST /api/admin/pending-captures/{id}/resolve to any player of the board, not only to the recorded candidates, including an eliminated player and a player outside the candidate list. The legacy endpoint additionally skips the player locks, the PlayerStats recalculation and the AdminAuditAction.REASSIGN_SECTOR entry that the sanctioned path performs, so the mutation is silent.",
+    "root_cause": "The same state mutation (Sector.ownerId/color) is implemented by three write paths, but the turn-lock, pending-arbitration, eliminated-target, player-lock, stats and audit guards live only in AdminPlayerEditService.reassignSector. BoardService.assignOwnerToSector (BoardService.java:117-136) checks only that the target player belongs to the board, and PendingCaptureService.resolve (PendingCaptureService.java:80-101) checks only the pending's board, the already-resolved flag and the target player's board, so both remain an unguarded alternative operation for the effect the admin path refuses.",
+    "intended_behavior": "Every sector-ownership mutation goes through one guarded decision: refused while TurnLock is held (AGENTS.md:121-122), refused while an unresolved PendingCapture exists on the sector, refused for an eliminated target, restricted to the pending's candidate set when resolving an arbitration, performed under the player locks, with player stats recalculated and an AdminAuditAction.REASSIGN_SECTOR entry recorded.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/BoardController.java",
+        "line": 101,
+        "scope": "BoardController#assignOwnerToSector",
+        "description": "PUT /api/boards/{boardId}/sectors/{sectorNumber}/owner is guarded only by hasAnyRole('ADMIN','INSTANCE_ADMIN') (line 101) and path-board == X-Board-Id (lines 109-111); the client-supplied playerId and color are forwarded at line 112."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/PendingCaptureController.java",
+        "line": 39,
+        "scope": "PendingCaptureController#resolve",
+        "description": "POST /api/admin/pending-captures/{id}/resolve accepts an arbitrary playerId request parameter (line 40) and forwards it with the header-selected board to PendingCaptureService.resolve (line 42); the class guard is hasAnyRole('ADMIN','INSTANCE_ADMIN') (line 21)."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/BoardService.java",
+        "line": 117,
+        "scope": "BoardService#assignOwnerToSector",
+        "description": "Only board existence (lines 118-121) and target-player board membership (lines 124-128) are checked; no TurnLock, PendingCapture, eliminated-target, player-lock, stats or audit check precedes board.assignOwner and boardRepository.save (lines 130-131)."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/PendingCaptureService.java",
+        "line": 80,
+        "scope": "PendingCaptureService#resolve",
+        "description": "Checks the pending's board (lines 81 and 109-116), the already-resolved flag (lines 82-84) and the target player's board (lines 87-91) but never checks pending.candidateIds(), Player.isEliminated() or TurnLock before board.assignOwner at line 97."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/AdminPlayerEditService.java",
+        "line": 265,
+        "scope": "AdminPlayerEditService#reassignSector (strongest source-visible control for the same effect)",
+        "description": "The sanctioned reassignment enforces requireTurnOpenOnBoard (line 266), unresolved-pending refusal (lines 283-286), player locks (lines 293-297), eliminated-target refusal (lines 298-301), stats recomputation (lines 305-310) and audit (lines 314-316)."
+      },
+      {
+        "kind": "propagation",
+        "file": "AGENTS.md",
+        "line": 121,
+        "scope": "Repository rules - resolution lock",
+        "description": "Documented invariant: while TurnLock is held every player mutation is refused and any new mutating service must call turnLock.isLocked(boardId)."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/model/board/Board.java",
+        "line": 151,
+        "scope": "Board#assignOwner",
+        "description": "Writes Sector.ownerId and color with no policy check (Sector#setOwnerAndColor, Sector.java:125-128)."
+      },
+      {
+        "kind": "sink",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/BoardService.java",
+        "line": 131,
+        "scope": "BoardService#assignOwnerToSector",
+        "description": "Persists the modified board through boardRepository.save without any turn/arbitration guard and without any audit entry."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/BoardController.java",
+        "line": 101,
+        "description": "Legacy owner endpoint: role guard only (ADMIN/INSTANCE_ADMIN); reached by a delegated game master."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/BoardService.java",
+        "line": 124,
+        "description": "The only restriction on the target player is board membership; no turn-lock, pending-capture or eliminated-state check."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/BoardService.java",
+        "line": 131,
+        "description": "Ownership is persisted even when the admin path would refuse it."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/AdminPlayerEditService.java",
+        "line": 266,
+        "description": "Sanctioned path refuses any reassignment while the resolution lock is held."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/AdminPlayerEditService.java",
+        "line": 283,
+        "description": "Sanctioned path refuses reassignment while an unresolved pending capture exists on the sector."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/AdminPlayerEditService.java",
+        "line": 298,
+        "description": "Sanctioned path refuses an eliminated target; the legacy path accepts it."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/AdminPlayerEditService.java",
+        "line": 314,
+        "description": "Sanctioned path records AdminAuditAction.REASSIGN_SECTOR; the legacy path records nothing."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/PendingCaptureService.java",
+        "line": 87,
+        "description": "resolve validates only the already-resolved flag and the target player's board, never candidate membership or elimination."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/PendingCaptureService.java",
+        "line": 97,
+        "description": "resolve writes ownership directly without the turn lock."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/model/alliance/PendingCapture.java",
+        "line": 52,
+        "description": "candidateIds() exposes the recorded candidate list that resolve never consults."
+      },
+      {
+        "file": "nml-ui/src/app/pages/turn-management/turn-management.component.html",
+        "line": 278,
+        "description": "The game-master UI offers resolve only for pending.candidates, showing the candidate set is the intended target restriction; the server enforces it nowhere."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/TurnLock.java",
+        "line": 27,
+        "description": "isLocked is the lock contract that the legacy path and resolve never consult."
+      },
+      {
+        "file": "AGENTS.md",
+        "line": 121,
+        "description": "Repository-documented invariant that the legacy ownership write violates."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authorization_role",
+        "description": "The caller is authenticated and holds ROLE_INSTANCE_ADMIN for the selected board through a board_admins row (a platform ADMIN also satisfies the method guard)."
+      },
+      {
+        "kind": "data_state",
+        "description": "One of the guarded states applies to the target sector or player: an unresolved PendingCapture row on the sector, an eliminated target player, or an acquired TurnLock for the board."
+      },
+      {
+        "kind": "user_interaction",
+        "description": "The game master uses PUT /api/boards/{boardId}/sectors/{sectorNumber}/owner (or resolve with a non-candidate/eliminated player id) instead of the guarded PUT /api/admin/sectors/{sectorNumber}/owner; the legacy route has no current client caller and must be crafted manually."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Delegated per-game game master (ROLE_INSTANCE_ADMIN for the board), authenticated with its bearer token and selecting the board with X-Board-Id.",
+      "payloads": [
+        "PUT /api/boards/2/sectors/1/owner?playerId=17&color=%23ff0000 (X-Board-Id: 2) - eliminated target",
+        "PUT /api/boards/2/sectors/2/owner?playerId=18&color=%2300ff00 (X-Board-Id: 2) - unresolved pending capture id=1 (candidates [19])",
+        "PUT /api/boards/2/sectors/3/owner?playerId=19&color=%230000ff (X-Board-Id: 2) - while TurnLock is held",
+        "POST /api/admin/pending-captures/2/resolve?playerId=17 (X-Board-Id: 2) - eliminated player outside the candidate list",
+        "POST /api/admin/pending-captures/3/resolve?playerId=18 (X-Board-Id: 2) - board player outside the candidate list"
+      ],
+      "instructions": [
+        "Start a board and delegate a game master (board_admins row for the board), or use a platform ADMIN account.",
+        "Prepare one guarded state: mark a board player eliminated, create an unresolved PendingCapture on a sector, or acquire TurnLock for the board.",
+        "As the game master, send the legacy owner PUT for that sector and player; observe 200 and the owner changing in the database.",
+        "Send the equivalent PUT /api/admin/sectors/{sectorNumber}/owner as the same game master with a target different from the current owner; observe 400.",
+        "As the game master, POST the pending-capture resolve with an eliminated or non-candidate player id; observe 200 and the sector being assigned."
+      ],
+      "observed_result": "Independently reproduced with a bounded MockMvc probe on embedded PostgreSQL 14 (scratch copy of commit 98b4420, one test class, dummy players and board_admins row). The delegated game master (board_admins row 2, user 12) received 200 from the legacy owner PUT for the eliminated target (sector 1 -> player 17) after the admin path returned 400 with detail 'Impossible de céder un secteur à un joueur éliminé'; received 200 from the legacy owner PUT while an unresolved pending capture existed on sector 2 (owner 18, pending id 1 left resolved=false) after the admin path returned 400 with detail 'Une capture est en attente sur ce secteur'; and received 200 from the legacy owner PUT while TurnLock was held (sector 3 -> player 19) after the admin path returned 400 with detail 'La résolution du tour est en cours — réessayez après la fin du tour'. POST resolve returned 200 and assigned sectors to an eliminated non-candidate (pending 2 -> player 17) and to a board player outside the candidate list (pending 3 -> player 18), marking both pendings resolved. A successful admin reassignment added a REASSIGN_SECTOR audit row while the legacy reassignment added none. Controls held: a plain player of the board received 403 on the legacy route and a target player from another board received 404. Probe output is retained as evidence/verify-sector-owner.txt, command and limits in evidence/run-metadata.txt."
+    },
+    "remediation": {
+      "strategy": "Keep a single guarded writer for Sector.ownerId. Delete the unused legacy endpoint (no current client calls PUT /api/boards/{boardId}/sectors/{sectorNumber}/owner) or delegate it to AdminPlayerEditService.reassignSector. In PendingCaptureService.resolve, require the target to be one of pending.candidateIds(), reject eliminated targets and refuse while TurnLock is held. Add the same turn-lock check to BoardService.assignOwnerToSector if the service is kept for internal callers.",
+      "code_changes": [
+        {
+          "file_name": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/BoardController.java",
+          "fixed_code": "// Supprimer assignOwnerToSector du controleur : seul l'ecrivain garde\n// PUT /api/admin/sectors/{sectorNumber}/owner (AdminPlayerEditService.reassignSector) doit muter owner_id.\n// Aucun client nml-ui n'appelle l'ancienne route (api.service.ts n'utilise que /admin/sectors/...)."
+        },
+        {
+          "file_name": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/PendingCaptureService.java",
+          "fixed_code": "// Injecter aussi TurnLock dans le constructeur du service.\npublic void resolve(Long boardId, Long pendingId, Long playerId) {\n    PendingCapture pending = requirePendingOfBoard(boardId, pendingId);\n    if (pending.isResolved()) throw new IllegalStateException(\"Cette attribution est deja resolue.\");\n    if (turnLock.isLocked(boardId)) throw new IllegalStateException(\"Resolution du tour en cours.\");\n    if (!pending.candidateIds().contains(playerId)) {\n        throw new IllegalArgumentException(\"Le joueur cible n'est pas candidat a cette capture\");\n    }\n    Player target = playerRepository.findById(playerId)\n            .filter(p -> boardId.equals(p.getBoardId()))\n            .orElseThrow(() -> new IllegalArgumentException(\"Le joueur cible ne joue pas dans cette partie\"));\n    if (target.isEliminated()) {\n        throw new IllegalArgumentException(\"Impossible de ceder un secteur a un joueur elimine\");\n    }\n    // ... reprendre le calcul de couleur et board.assignOwner existants\n}"
+        },
+        {
+          "file_name": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/BoardService.java",
+          "fixed_code": "// Injecter TurnLock dans le constructeur si le service est conserve.\npublic boolean assignOwnerToSector(Long boardId, int sectorNumber, Long playerId, String colorHex) {\n    if (turnLock.isLocked(boardId)) {\n        throw new IllegalStateException(\"La resolution du tour est en cours - reessayez apres la fin du tour\");\n    }\n    // ... puis les gardes pending-capture / joueur elimine / verrous joueur de reassignSector\n}"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "low",
+        "reason": "Requires an authenticated account with delegated game-master authority on the board (board_admins row); there is no unauthenticated or ordinary-player path, and the legacy endpoint has no current client caller, so the request must be crafted manually."
+      },
+      "impact": {
+        "score": "low",
+        "reason": "Corrupts the shared board's ownership state, bypasses the pending-capture arbitration and the resolution lock for players of that game, and leaves the change unaudited; no cross-game access, confidentiality breach or platform-privilege gain."
+      },
+      "overall_severity": "low"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Complete repository-relative trace of both entry points to Sector.ownerId, the guarded sibling control, the documented turn-lock invariant, and an independent bounded MockMvc execution reproducing the 200 vs 400 contrast in all three states plus the candidate/elimination arbitration bypass and the silent-audit delta."
+    }
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "nml-ms/config/BoardScopeFilter.java:board-existence-oracle-403-vs-404",
+    "title": "X-Board-Id reveals which games exist: 404 for an unknown game vs 403 for a game the caller cannot enter",
+    "description": "Any authenticated account can test arbitrary board ids: BoardScopeFilter answers 404 'Partie inconnue : <id>' when the id has no BOARDS row, and 403 'Vous ne participez pas à cette partie.' when the board exists but the caller is neither platform admin, game master nor player of it. A 403 therefore discloses that the id names a real game, while GET /api/instances only lists the caller's own games, and the audit architecture lists other games' existence among the protected resources (only their state is actually withheld). Probing is cheap: the request is a plain GET that MutationRateLimitFilter does not cover, and board ids come from a sequence, so the 403 set reveals which live ids exist (an approximate game count and creation order).",
+    "root_cause": "BoardScopeFilter rejects the two failure modes with different HTTP statuses and different messages (404 for !existsById, 403 for !participates) and returns before any uniform participation refusal, so the response itself is the oracle for every authenticated caller.",
+    "intended_behavior": "A caller without a role in a game must not be able to distinguish an existing game from a non-existent one: both cases must produce the same status and the same body.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/BoardScopeFilter.java",
+        "line": 58,
+        "scope": "BoardScopeFilter.doFilterInternal",
+        "description": "Any authenticated /api/** request may name an arbitrary board id in the X-Board-Id header; the header is parsed and used to resolve the tenant."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/BoardScopeFilter.java",
+        "line": 80,
+        "scope": "BoardScopeFilter.doFilterInternal",
+        "description": "When boardRepository.existsById(boardId) is false the filter writes a 404 'Partie inconnue : <raw>' problem+json response and stops the chain."
+      },
+      {
+        "kind": "sink",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/BoardScopeFilter.java",
+        "line": 88,
+        "scope": "BoardScopeFilter.doFilterInternal",
+        "description": "When the board exists but participates() is false (no ROLE_ADMIN, no request-scoped ROLE_INSTANCE_ADMIN, no players row) the filter writes a 403 'Vous ne participez pas à cette partie.'; the status/message difference discloses that the id is a real game."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/BoardScopeFilter.java",
+        "line": 81,
+        "description": "404 body built for an unknown board id; the raw header value is echoed, confirming that this branch is the 'no such game' answer."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/BoardScopeFilter.java",
+        "line": 88,
+        "description": "403 body built for an existing board without participation, one line after the participation lookup."
+      },
+      {
+        "file": "nml-ms/src/test/java/com/mg/nmlonline/InstanceAccessTest.java",
+        "line": 178,
+        "description": "InstanceAccessTest.headerValidationFailsClosed pins the 404 for X-Board-Id 999999, proving the distinguishable behaviour is current and pinned rather than a dead branch."
+      },
+      {
+        "file": "nml-ms/src/test/java/com/mg/nmlonline/InstanceAccessTest.java",
+        "line": 219,
+        "description": "InstanceAccessTest.accountOutsideBoardCannotReadIt pins the 403 for an existing board the caller does not play, the other half of the oracle."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/MutationRateLimitFilter.java",
+        "line": 30,
+        "description": "The only API-wide rate limiter counts an authenticated request only when isMutation(method) is true (POST/PUT/PATCH/DELETE), so repeated GET probes are not throttled."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/InstanceService.java",
+        "line": 33,
+        "description": "The legitimate game list drops every board where the caller has no role, so other games' existence is not otherwise disclosed to a plain player."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/model/board/Board.java",
+        "line": 25,
+        "description": "Board ids are allocated from boards_id_seq (allocationSize 50), so probing the id space also exposes the live ids and their rough creation order."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "Any registered USER account; no participation in the probed game is needed. In production registration is invitation-gated, in dev/test it is open, and demo accounts exist unless removed."
+      },
+      {
+        "kind": "data_state",
+        "description": "At least one board row exists; an explicit X-Board-Id is accepted on every /api/** request except the documented global exemptions, so the single-board fallback is irrelevant."
+      },
+      {
+        "kind": "user_interaction",
+        "description": "A sequence of cheap authenticated GET requests over candidate ids; the mutation rate limiter does not apply to reads."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Authenticated player account (ROLE_USER) with no role in the game being probed.",
+      "payloads": [
+        "Authorization: Bearer <user access token> + X-Board-Id: <id of a game the caller does not play> -> 403 'Vous ne participez pas à cette partie.'",
+        "Authorization: Bearer <user access token> + X-Board-Id: 999999 -> 404 'Partie inconnue : 999999'",
+        "Authorization: Bearer <user access token> + X-Board-Id: <next candidate id> (repeat over the sequence)"
+      ],
+      "instructions": [
+        "Log in as any player account and keep the access token (login is open in dev/test, invite-gated in prod).",
+        "GET /api/turn/current with the bearer token and X-Board-Id set to a game the caller does not play; record 403.",
+        "Repeat the same request with X-Board-Id 999999; observe 404 with 'Partie inconnue'.",
+        "Iterate candidate ids; a 403 identifies an existing game, a 404 a non-existent one."
+      ],
+      "observed_result": "Independent verifier probe (IndependenceOracleProbeTest, clean build against commit 98b4420 inside the provided bwrap sandbox: isolated network namespace, empty allowlisted environment, read-only target, scratch-only writes, embedded PostgreSQL 14 with Flyway test schema). A plain ROLE_USER player of the demo board got: GET /api/turn/current with X-Board-Id of a board he does not play -> 403 application/problem+json {\"status\":403,\"title\":\"Forbidden\",\"detail\":\"Vous ne participez pas à cette partie.\"}; the same request with X-Board-Id 999999 -> 404 application/problem+json {\"status\":404,\"title\":\"Not Found\",\"detail\":\"Partie inconnue : 999999\"}; control call on his own board -> 200; GET /api/instances -> 200 and did not contain the foreign board; no-header call with several boards -> 400 'En-tête X-Board-Id requis : plusieurs parties existent.'. Tests run: 1, Failures: 0, Errors: 0. Log: scratch evidence/oracle-probe.log (promoted by the parent when allowlisted)."
+    },
+    "remediation": {
+      "strategy": "Make unknown-board and no-role rejections indistinguishable: return the same 403 participation problem+json for a non-existent board id (keep 400 only for a non-numeric header), then update the pinned 404 assertion. Alternatively return 404 for both cases; what matters is one uniform response for 'not your game'.",
+      "code_changes": [
+        {
+          "file_name": "nml-ms/src/main/java/com/mg/nmlonline/config/BoardScopeFilter.java",
+          "fixed_code": "if (!boardRepository.existsById(boardId)) {\n    // Même refus qu'une partie existante sans rôle : ne pas révéler l'existence des parties.\n    reject(response, HttpStatus.FORBIDDEN, \"Vous ne participez pas à cette partie.\");\n    return;\n}"
+        },
+        {
+          "file_name": "nml-ms/src/test/java/com/mg/nmlonline/InstanceAccessTest.java",
+          "fixed_code": "            mockMvc.perform(get(\"/api/turn/current\")\n                        .header(\"Authorization\", \"Bearer \" + token)\n                        .header(\"X-Board-Id\", \"999999\"))\n                .andExpect(status().isForbidden());"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "high",
+        "reason": "Any authenticated account can probe arbitrary ids with cheap GETs; reads are not covered by the 120-mutations-per-minute limiter and board ids follow a sequence."
+      },
+      "impact": {
+        "score": "low",
+        "reason": "Only game existence is disclosed (not names, state, players or history); the oracle also reveals which sequence-allocated ids are live games, an approximate game count and their rough creation order."
+      },
+      "overall_severity": "low"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Complete source trace (filter branch, pinned tests) plus an independent bounded MockMvc observation of the 403/404 split on the production engine (embedded PostgreSQL 14, Flyway schema); no layer normalises the two rejections."
+    }
+  },
+  {
+    "fingerprint": "nml-ms/config/ProdAdminInitializer.java:platform-administrator-bound-to-mutable-username",
+    "title": "Le bootstrap prod promeut ADMIN tout compte qui détient le pseudo auto-servi « admin »",
+    "description": "Un joueur ordinaire peut devenir administrateur de la plateforme sans jamais connaître ADMIN_PASSWORD. ProdAdminInitializer identifie le compte administrateur par le seul pseudo fixe « admin » : au démarrage, s'il trouve une ligne credentials portant ce nom, il force role=ADMIN et remplace son mot de passe par ADMIN_PASSWORD, sans vérifier l'id, la provenance ou le rôle antérieur du compte. Or PUT /api/profile/username est ouvert à tout compte authentifié et ne réserve aucun nom : si l'administrateur légitime renomme son compte (le formulaire /profil de la SPA appelle ce même endpoint), le pseudo « admin » devient libre et n'importe quel joueur peut le prendre. Au redémarrage suivant, c'est SA ligne qui est promue. La réinitialisation du mot de passe ne coupe pas sa session : refresh_token_hash n'est pas effacé, et POST /api/auth/refresh relit user.getRole() en base pour signer un access token ROLE_ADMIN (JwtService.generateToken), que JwtAuthenticationFilter et les contrôles d'accès /api/admin/** acceptent. Le joueur obtient donc un accès ADMIN pour la durée de vie de son refresh token (24 h, 30 jours avec remember-me). Le même défaut fausse l'attribution de l'audit, qui stocke le pseudo du jeton (mutable) au lieu de l'id du compte.",
+    "root_cause": "L'autorité du compte administrateur de bootstrap est dérivée d'un nom d'utilisateur que l'API de profil laisse déplacer et libérer : ProdAdminInitializer.init() résout par userRepository.findByUsername(\"admin\") puis écrit role=ADMIN et bcrypt(ADMIN_PASSWORD) sans liaison stable (id, marqueur persistant, rôle antérieur), tandis que UserService.updateUsername n'interdit pas le pseudo réservé et AuthController.register ne le réserve pas davantage. Le rôle promu est ensuite projeté par /api/auth/refresh depuis la ligne en base, sans invalider le refresh token préexistant.",
+    "intended_behavior": "Le compte administrateur de bootstrap doit être lié à une identité immuable (id ou marqueur persistant) et son nom ne doit être ni libérable ni réclamable par un autre compte ; un redémarrage ne doit jamais élever un compte USER, et une élévation de rôle ou un changement de mot de passe doit révoquer les sessions ouvertes avant le changement.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/ProfileController.java",
+        "line": 27,
+        "scope": "ProfileController.updateUsername (PUT /api/profile/username)",
+        "description": "Tout compte authentifié peut changer son pseudo ; le userId vient de l'attribut de requête posé depuis le JWT, aucun id de body n'est accepté, et SecurityConfig laisse /api/** authenticated."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/UserService.java",
+        "line": 95,
+        "scope": "UserService.updateUsername",
+        "description": "Le seul contrôle de disponibilité est l'existence exacte du pseudo (hors longueur minimale et no-op si le pseudo est inchangé) ; aucun nom réservé, aucune preuve de possession (mot de passe courant), aucune trace d'audit, aucune rotation de session. Si l'appelant est l'administrateur de bootstrap, « admin » redevient libre."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/AuthController.java",
+        "line": 308,
+        "scope": "AuthController.register",
+        "description": "L'inscription ne vérifie que l'existence exacte du pseudo et force role USER ; rien n'interdit de créer ou de reprendre « admin » quand il est libre."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/ProdAdminInitializer.java",
+        "line": 50,
+        "scope": "ProdAdminInitializer.init",
+        "description": "Au démarrage, le bootstrap résout le compte uniquement par findByUsername(\"admin\") ; toute ligne portant ce nom devient « le » compte administrateur."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/ProdAdminInitializer.java",
+        "line": 56,
+        "scope": "ProdAdminInitializer.init",
+        "description": "Le rôle ADMIN et le mot de passe ADMIN_PASSWORD sont appliqués sans vérifier que la ligne était déjà ADMIN ni qu'elle est le compte provisionné par l'opérateur ; la session refresh existante n'est pas révoquée."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/AuthController.java",
+        "line": 255,
+        "scope": "AuthController.refresh",
+        "description": "POST /api/auth/refresh retrouve le compte par le cookie (hash/JTI) et signe un nouveau jeton depuis user.getRole() ; la ligne promue produit un access token ADMIN, le rôle étant renvoyé à la ligne 262."
+      },
+      {
+        "kind": "sink",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/JwtAuthenticationFilter.java",
+        "line": 52,
+        "scope": "JwtAuthenticationFilter.doFilterInternal",
+        "description": "Le claim role du jeton est traduit en ROLE_ADMIN, ce qui satisfait les règles URL /api/admin/** et les @PreAuthorize hasRole('ADMIN')."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/ProdAdminInitializer.java",
+        "line": 50,
+        "description": "Résolution du compte administrateur par le pseudo fixe \"admin\", sans id ni marqueur."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/ProdAdminInitializer.java",
+        "line": 55,
+        "description": "Le mot de passe de la ligne trouvée est écrasé par ADMIN_PASSWORD sans révoquer refresh_token_hash, qui reste donc valide."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/ProdAdminInitializer.java",
+        "line": 56,
+        "description": "Le rôle ADMIN est forcé sur la ligne trouvée sans vérifier son rôle antérieur."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/UserService.java",
+        "line": 95,
+        "description": "updateUsername ne vérifie que la disponibilité exacte du pseudo et ne réserve pas le nom du bootstrap."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/AuthController.java",
+        "line": 308,
+        "description": "L'inscription ne refuse pas le pseudo réservé : seule la disponibilité exacte est vérifiée ici, et le rôle est forcé à USER ligne 314."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/AuthController.java",
+        "line": 255,
+        "description": "Le refresh signe un access token à partir de la ligne rechargée en base, donc avec le rôle ADMIN forcé au démarrage précédent."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/AuthController.java",
+        "line": 262,
+        "description": "La réponse de refresh expose le rôle lu en base, ce qui rend l'élévation observable côté client."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/JwtService.java",
+        "line": 45,
+        "description": "Le rôle est embarqué dans le jeton d'accès."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/JwtAuthenticationFilter.java",
+        "line": 52,
+        "description": "Le claim role=ADMIN devient ROLE_ADMIN pour la requête."
+      },
+      {
+        "file": "nml-ms/src/main/resources/db/migration/V21__credentials_username_unique.sql",
+        "line": 1,
+        "description": "Index unique exact et sensible à la casse : \"admin\" est une valeur de pseudo libre dès que la ligne précédente est renommée."
+      },
+      {
+        "file": "Dockerfile",
+        "line": 49,
+        "description": "L'image livrée active le profil prod par défaut, donc le bootstrap @Profile(\"prod\") s'exécute à chaque démarrage du conteneur."
+      },
+      {
+        "file": "README.md",
+        "line": 149,
+        "description": "La documentation décrit ADMIN_PASSWORD comme le mot de passe du compte initial \"admin\", ce qui confirme l'invariant de nom fixe."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/UserService.java",
+        "line": 115,
+        "description": "Changer son mot de passe par PUT /api/profile/password révoque le refresh token (resetRefreshToken) ; le bootstrap qui réécrit le mot de passe ne le fait pas, alors que l'effet d'authentification est le même."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/BoardScopeFilter.java",
+        "line": 161,
+        "description": "shouldNotFilter exempte /api/profile/ : le renommage n'exige ni X-Board-Id ni participation à une partie, un jeton valide suffit."
+      },
+      {
+        "file": "nml-ui/src/app/pages/profil/profil.component.ts",
+        "line": 84,
+        "description": "Le formulaire /profil de la SPA appelle updateProfileUsername pour tout compte connecté, y compris l'administrateur de bootstrap."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/AdminAuditService.java",
+        "line": 63,
+        "description": "L'audit admin enregistre authentication.getName(), soit le pseudo porté par le jeton (mutable) ; l'attribution suit donc les renommages au lieu de l'id du compte."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/SecurityConfig.java",
+        "line": 66,
+        "description": "La règle /api/** authenticated n'ajoute aucun contrôle de rôle sur PUT /api/profile/username."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "system_configuration",
+        "description": "Déploiement avec l'image livrée (Dockerfile:49 -> SPRING_PROFILES_ACTIVE=prod), donc ProdAdminInitializer s'exécute à chaque démarrage du conteneur ; en prod l'inscription est fermée sauf REGISTRATION_INVITE_CODE."
+      },
+      {
+        "kind": "user_interaction",
+        "description": "L'administrateur de bootstrap renomme son compte par le profil ordinaire (PUT /api/profile/username, formulaire /profil) : action permise à tout compte, non auditée et sans preuve de possession, mais non forcée par l'attaquant."
+      },
+      {
+        "kind": "authentication_level",
+        "description": "L'attaquant est un joueur déjà titulaire d'un compte (invité en prod) et doit conserver un cookie refresh valide pour ce compte au moment du redémarrage ; le mot de passe du compte est écrasé par le bootstrap, seule la session refresh survit."
+      },
+      {
+        "kind": "data_state",
+        "description": "Entre le renommage de l'administrateur et le redémarrage suivant, la table credentials ne contient plus aucune ligne nommée exactement \"admin\" ; le pseudo est donc disponible pour n'importe quel autre compte."
+      },
+      {
+        "kind": "timing_dependency",
+        "description": "Le redémarrage doit survenir après la reprise du pseudo et avant l'expiration du refresh token de l'attaquant (24 h, ou 30 jours avec remember-me) ; l'attaquant peut renouveler sa session tant que son mot de passe n'a pas été écrasé."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Joueur ordinaire (ROLE_USER) titulaire d'un compte (invité en prod), sans aucun privilège d'administration, qui garde une session ouverte et attend un redémarrage du service.",
+      "payloads": [
+        "PUT /api/profile/username  (Bearer du joueur)  {\"username\":\"admin\"}",
+        "POST /api/auth/refresh  Cookie: refresh_token=<cookie émis avant le redémarrage>",
+        "GET /api/admin/board-presets  Authorization: Bearer <access token ADMIN issu du refresh>"
+      ],
+      "instructions": [
+        "L'administrateur légitime renomme son compte par le profil : PUT /api/profile/username {\"username\":\"admin-renamed\"} -> 200 ; il n'existe plus de ligne username='admin'.",
+        "Le joueur inscrit un compte (ou utilise un compte existant) puis exécute PUT /api/profile/username {\"username\":\"admin\"} -> 200.",
+        "Au redémarrage prod suivant, ProdAdminInitializer.init() retrouve « admin » = la ligne du joueur, force role=ADMIN et remplace son mot de passe par ADMIN_PASSWORD.",
+        "Le joueur appelle POST /api/auth/refresh avec son cookie d'avant le redémarrage : valid=true, role=ADMIN, nouveau jeton d'accès.",
+        "Il appelle une route réservée ADMIN, par exemple GET /api/admin/board-presets -> 200 ; son ancien jeton USER reste 403."
+      ],
+      "observed_result": "Vérification indépendante dans le sandbox (ProdBootstrapNameTakeoverTest, commande cd /tmp/work/src/nml-ms && ./mvnw -o -Dtest=ProdBootstrapNameTakeoverTest -DfailIfNoTests=false test ; contexte Spring en profil prod sur PostgreSQL 14 embarqué, 47 migrations Flyway, compilation propre depuis 98b4420) : le bean @Profile(\"prod\") a créé 'admin' au démarrage du contexte ; login admin/ADMIN_PASSWORD -> 200, PUT /api/profile/username 'admin-renamed' -> 200 et findByUsername('admin')==null ; inscription du joueur invité par le code d'invitation prod -> 200 puis PUT /api/profile/username 'admin' -> 200 ; second init() (même corps que le @PostConstruct) -> la ligne du joueur conserve son id, passe role=ADMIN et son mot de passe est écrasé (login avec son ancien mot de passe -> 401, login admin/ADMIN_PASSWORD -> 200) ; POST /api/auth/refresh avec le cookie d'avant le boot simulé -> 200 {\"valid\":true,\"role\":\"ADMIN\"} ; GET /api/admin/board-presets avec le jeton issu du refresh -> 200, avec l'ancien jeton USER -> 403. Tests run 1, Failures 0, Errors 0, BUILD SUCCESS. La reproduction d'origine (ProfileNameBootstrapEscalationTest, profil test, initializer instancié directement) donne le même résultat. Log : agents/v7-bootstrap/scratch/evidence/prod-bootstrap-takeover.log."
+    },
+    "remediation": {
+      "strategy": "Cesser de dériver l'autorité de bootstrap d'un pseudo mutable : (1) réserver le pseudo de bootstrap à l'inscription et au renommage, et refuser qu'un compte non bootstrap le prenne ; (2) faire échouer le démarrage si la ligne nommée « admin » n'est pas déjà ROLE_ADMIN au lieu de la promouvoir, ou mieux, persister un marqueur stable (colonne dédiée / ligne de réglage portant l'id du compte) et résoudre par cet id ; (3) révoquer le refresh token lors de la promotion et du changement de rôle/mot de passe ; (4) stocker l'id de l'acteur dans admin_audit_log en plus du pseudo pour une attribution stable.",
+      "code_changes": [
+        {
+          "file_name": "nml-ms/src/main/java/com/mg/nmlonline/config/ProdAdminInitializer.java",
+          "fixed_code": "        } else {\n            // Un compte non administrateur qui détient ce pseudo ne doit jamais être promu par le boot.\n            if (!ADMIN_ROLE.equals(user.getRole())) {\n                throw new IllegalStateException(\n                        \"Le pseudo '\" + ADMIN_USERNAME + \"' appartient à un compte non administrateur : démarrage refusé.\");\n            }\n            user.setPassword(userService.encodePassword(adminPassword));\n            userService.resetRefreshToken(user);\n            userRepository.save(user);\n            log.info(\"[PROD] Mot de passe admin '{}' ré-appliqué depuis ADMIN_PASSWORD.\", ADMIN_USERNAME);\n        }"
+        },
+        {
+          "file_name": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/UserService.java",
+          "fixed_code": "        if (\"admin\".equals(pseudo)) {\n            throw new IllegalArgumentException(\"Ce pseudo est réservé\");\n        }\n        if (userRepo.findByUsername(pseudo) != null) {\n            throw new IllegalArgumentException(\"Ce pseudo est déjà utilisé\");\n        }"
+        },
+        {
+          "file_name": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/AuthController.java",
+          "fixed_code": "        if (\"admin\".equals(req.getUsername())) {\n            throw new ResponseStatusException(HttpStatus.CONFLICT, \"Ce pseudo est réservé\");\n        }\n        if (userService.findByUsername(req.getUsername()) != null) {\n            throw new ResponseStatusException(HttpStatus.CONFLICT, \"Utilisateur déjà existant\");\n        }"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "low",
+        "reason": "Il faut que l'administrateur de bootstrap renomme son compte par le profil (action permise et non forcée par l'attaquant) et qu'un joueur déjà inscrit reprenne le pseudo libéré avant le redémarrage suivant en gardant un refresh token valide ; aucun de ces maillons n'est contrôlé par l'attaquant seul."
+      },
+      "impact": {
+        "score": "high",
+        "reason": "Élévation complète d'un compte joueur au rôle plateforme ADMIN pour la durée de vie du refresh token (24 h, 30 jours avec remember-me) : toute l'administration de la plateforme (parties, imports/exports, édition de joueurs, audit) devient accessible, et la ligne du joueur devient le compte « admin » dont le mot de passe est ADMIN_PASSWORD, ce qui crée une collision d'identité pour l'opérateur."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Chaîne source complète vérifiée (endpoint de renommage -> UserService -> ProdAdminInitializer -> refresh -> filtre JWT), chaque ligne citée exacte, et aucune couche ne bloque le scénario. Reproduction indépendante en profil prod sur PostgreSQL 14 embarqué : le refresh d'avant le boot simulé obtient role=ADMIN et un 200 sur une route réservée, l'ancien jeton USER reste 403, et le mot de passe du joueur est bien écrasé. La seule condition non contrôlée par l'attaquant est le renommage volontaire de l'administrateur, documenté comme condition et non comme fait externe à valider."
+    },
+    "verdict": "confirmed"
+  },
+  {
+    "fingerprint": "nml-ms/gameplay-economy/harvest-resolution-claim-race",
+    "title": "Endpoint harvest and the finalization sweep could pay the same sector twice",
+    "description": "Because the harvest guard reads hasClaimedRevenue before the player row lock, a harvest committing after collectRemainingMoney read the ACTIVE harvest journal but before it wrote Board.revenueClaimedTurn would be credited both by the endpoint and by the sweep.",
+    "claimed_root_cause": "The harvest claim guard is evaluated outside the locking protocol shared with collectRemainingMoney (player FOR UPDATE lock then journal read), so the two writers could interleave on the same turn's revenue.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/PlayerActionService.java",
+        "line": 142,
+        "scope": "harvest",
+        "description": "Harvest locks the player first, then refuses when TurnLock is held or the turn revenue was claimed."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/PlayerActionService.java",
+        "line": 164,
+        "scope": "harvest",
+        "description": "The already-harvested set is read after the player lock, then money/resources and the journal rows are written in the same transaction."
+      },
+      {
+        "kind": "sink",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/HarvestAutoCollector.java",
+        "line": 71,
+        "scope": "collectRemainingMoney",
+        "description": "Every sector owner is locked FOR UPDATE before the ACTIVE harvest journal is read and before the claim is written."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/HarvestAutoCollector.java",
+        "line": 76,
+        "description": "The revenue claim is re-read from the Board after the owner locks, so a concurrent settlement is detected."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/HarvestAutoCollector.java",
+        "line": 84,
+        "description": "harvestedSectors is read only once the harvesting player (necessarily a sector owner in sectorOwners) is row-locked."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/TurnResolutionOrchestrator.java",
+        "line": 401,
+        "description": "Finalization calls the sweep with the ownership snapshot taken at startSession, so a capture during the resolution cannot reopen the revenue."
+      }
+    ],
+    "reason": "Refuted by source. A player can only harvest a sector it owns, so it is always in sectorOwners and always row-locked by collectRemainingMoney before the journal read; harvest takes the same player lock before its guards and before its journal write. The two transactions are therefore strictly serialized, the journal read always sees a committed harvest, and the re-read of revenueClaimedTurn closes the already-settled case. No double-credit window remains.",
+    "verdict": "rejected"
+  },
+  {
+    "fingerprint": "nml-ms/read-models/players-pageable-sort-private-stats",
+    "title": "GET /api/players: client Sort on private PlayerStats could order the read model by hidden money",
+    "description": "GET /api/players binds a Spring Data Pageable and forwards its Sort to findByBoardIdOrderByNameAsc, so a participant might order other players by a private stat (stats.money, stats.startingMoneyRemaining, ...) and learn a confidential ranking. The bounded local check shows the dynamic sort never affects the response: the repository method's static OrderByNameAsc fixes the row order and board names are unique, so the list is identical with and without sort=stats.money,desc.",
+    "claimed_root_cause": "The read path forwards an unvalidated client Sort to the player query, so private PlayerStats names are accepted as sort keys; in the observed behavior the ordering stays fixed by the static OrderByNameAsc.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/PlayerController.java",
+        "line": 41,
+        "scope": "PlayerController.findAll",
+        "description": "GET /api/players binds a client Pageable, including sort=..."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/PlayerService.java",
+        "line": 239,
+        "scope": "PlayerService.findAllSummaryDto",
+        "description": "The Pageable is passed unchanged to findByBoardIdOrderByNameAsc."
+      },
+      {
+        "kind": "sink",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/infrastructure/repository/PlayerRepository.java",
+        "line": 25,
+        "scope": "PlayerRepository.findByBoardIdOrderByNameAsc",
+        "description": "The repository method used by the read path also declares a static OrderByNameAsc; with unique board names the returned order is fixed by the name and the client sort has no visible effect (verified locally)."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/PlayerService.java",
+        "line": 239,
+        "description": "Summary page is built by mapping the repository page; the sort is only a request parameter."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/infrastructure/repository/PlayerRepository.java",
+        "line": 25,
+        "description": "Static OrderByNameAsc in the derived query method used by the read path."
+      },
+      {
+        "file": "agents/h6-read-models/artifacts/read-model-probes.log",
+        "line": 383,
+        "description": "Local probe marker: sort=stats.money,desc returned the same name-ascending order (PROBE_SORT_EFFECTIVE=false)."
+      }
+    ],
+    "reason": "Refuted by the bounded local check: the static name ordering dominates the unique player names, so ordering by money (or any other private stat) is not observable; the list is identical with and without a client sort. Kept only as hardening, because the safety currently depends on the static ORDER BY staying first.",
+    "verdict": "rejected"
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "nml-ms/sniper-support-friendly-fire-both-allied",
+    "title": "Sniper support fire hits the shooter's own ally when the shooter is allied with both belligerents",
+    "description": "A player C may be allied with both belligerents of a sector battle (C allied to defender A and to attacker B; A and B are not allied, alliances are not transitive). C owns a SNIPER unit in a sector adjacent to ally A's sector T and places a sniper order on T through POST /api/units/{unitId}/sniper-orders; the order is classified SURVEILLANCE because T belongs to an ally, so no offensive intent is declared. At resolution, SniperService.collectDuelSupport tests the attacker camp first: inCamp(B, C) is true through the C-B alliance, so C's salvo is appended to support.attackers() and the defender camp is never examined; support.independents() stays empty, so the conflict is resolved as an ordinary duel. CombatService passes support.attackers() as rangedAttackers and Battle.pdfPhase fires the salvo against defenderUnits - the camp containing C's ally A - without any friendly-fire filter. C's salvo therefore damages or destroys A's units and buildings and can kill A's main character (Player.eliminate(MAIN_CHARACTER_KILLED, turn)), while the alliance stays active: no betrayal flag, no alliance break, no betrayal bonus for A, and the battle report does not name the shooters and does not list support snipers in the forces, so A cannot attribute the damage. C can covertly weaken A and flip the sector to B. The same root cause appears in the standoff path, where campIndex() attributes a participant's snipers to the first camp it is allied with instead of its own camp.",
+    "root_cause": "Support-fire camp attribution is alliance-blind in one direction. SniperService.inCamp (line 442) treats any alliance as camp membership, and collectDuelSupport (line 86) tests the attacker camp before the defender camp, so a player allied to both camps is folded into the attacker's salvo. Neither SniperService nor Battle then checks that the target camp contains an ally of the shooter: Battle.pdfPhase (line 296) resolves rangedAttackers against the whole defender camp. The sibling control in the same class (resolveStandaloneSector, lines 225-243) excludes every entity owned by the shooter's allies from its targets, and the ground-combat policy (AllianceGraph.campTargets, line 92) makes a both-allied player pass its turn.",
+    "intended_behavior": "A player allied with both camps never strikes its allies: it passes its turn if no non-allied enemy remains (rules page 'Alliances - Combat solidaire', regles.component.html:739). A sniper's support salvo joins the camp it belongs to or is allied with, and the target-sector role is re-evaluated at resolution 'sans tir ami' (tir-a-distance.component.html:348). When the opposing camp also contains an ally of the shooter, the salvo must abstain and the order resolve without any strike.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/UnitController.java",
+        "line": 157,
+        "scope": "placeSniperOrder",
+        "description": "The player C posts a sniper order on the sector T owned by its ally A; authentication and unit ownership are checked (SniperOrderService.place) and the target is adjacent, but alliances are not considered."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/SniperOrderService.java",
+        "line": 138,
+        "scope": "actionFor",
+        "description": "The order is classified SURVEILLANCE because T is owned by an ally: the player declares a defensive action, not an attack."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/SniperService.java",
+        "line": 86,
+        "scope": "collectDuelSupport",
+        "description": "At resolution the attacker camp is tested first; inCamp(B, C) is true through the C-B alliance, so C's unit is appended to support.attackers() and the defender camp (ally A) is never evaluated."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/SniperService.java",
+        "line": 442,
+        "scope": "inCamp",
+        "description": "Camp membership is extended to any alliance without checking that the player is also allied with the opposing camp."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/TurnResolutionOrchestrator.java",
+        "line": 226,
+        "scope": "resolveBattle",
+        "description": "With no independent camp, the conflict is resolved as a duel and support.attackers() is passed as the attacker camp's ranged fire."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/CombatService.java",
+        "line": 119,
+        "scope": "simulateSectorBattle",
+        "description": "Battle receives the support snipers through setRangedAttackers with no camp or alliance information attached."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/model/battle/Battle.java",
+        "line": 296,
+        "scope": "pdfPhase",
+        "description": "The support salvo is resolved against defenderUnits - the camp that contains the shooter's ally - with no friendly-fire filter."
+      },
+      {
+        "kind": "sink",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/model/battle/Battle.java",
+        "line": 567,
+        "scope": "destroyTarget",
+        "description": "The ally's entity is removed from its camp and destroyed; the champion check can then eliminate A's main character, while the alliance remains active."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/SniperService.java",
+        "line": 228,
+        "description": "Sibling control: in the standalone-fire path a firing group is skipped when the target sector belongs to the shooter's side (owner + allies), so no friendly fire is intended."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/SniperService.java",
+        "line": 241,
+        "description": "Sibling control: the standalone salvo's targets exclude every entity whose player is in firingSides (the shooter and its allies); the support path has no equivalent filter."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/AllianceGraph.java",
+        "line": 92,
+        "description": "Ground-combat policy already makes a player allied with a camp skip it (campTargets); with only allied camps left the target is -1, i.e. the player passes its turn."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/AllianceGraph.java",
+        "line": 65,
+        "description": "camps() deliberately keeps a bridge ally as its own camp, showing the both-allied topology is a supported game state, not an error case."
+      },
+      {
+        "file": "nml-ui/src/app/pages/regles/regles.component.html",
+        "line": 739,
+        "description": "Published rule: 'Un joueur allié aux deux camps ne frappe jamais ses alliés : il passe son tour s'il ne lui reste aucun ennemi à frapper.'"
+      },
+      {
+        "file": "nml-ui/src/app/pages/regles/tir-a-distance/tir-a-distance.component.html",
+        "line": 348,
+        "description": "Published sniper rule: the target-sector role is re-evaluated at resolution 'sans tir ami'."
+      },
+      {
+        "file": "nml-ui/src/app/pages/regles/tir-a-distance/tir-a-distance.component.html",
+        "line": 201,
+        "description": "Published rule: the battle report does not name the shooters, which keeps the friendly fire unattributable for the victim."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authorization_role",
+        "description": "C is a player of the board with an active alliance to defender A and an active alliance to attacker B; A and B are not allied with each other (alliances are not transitive)."
+      },
+      {
+        "kind": "user_interaction",
+        "description": "C places a sniper order from an own SNIPER unit in a sector adjacent to the target sector T (owned or held by ally A) with POST /api/units/{unitId}/sniper-orders."
+      },
+      {
+        "kind": "data_state",
+        "description": "T is attacked during the turn resolution (B moves in) while C's order is still PENDING; T contains at least one entity of A so the duel has a defender camp whose units can be hit."
+      },
+      {
+        "kind": "timing_dependency",
+        "description": "C's sniper must not have moved and its home sector must not be a battle sector at the hop where the duel at T is resolved, otherwise invalidReason cancels the order."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Authenticated player C of the game, allied both to defender A and to attacker B, owning one SNIPER unit adjacent to ally A's sector T.",
+      "payloads": [
+        "POST /api/units/{sniperUnitId}/sniper-orders {\"targetSectorNumber\": <T>}",
+        "Alliances A-C and B-C active, A-B not allied, at the moment of the battle resolution.",
+        "Local bounded recheck: cd /tmp/work/src/nml-ms && mvn -o -B -Dtest=SniperAllianceFireRecheckTest -DfailIfNoTests=false -Dsurefire.failIfNoSpecifiedTests=false test"
+      ],
+      "instructions": [
+        "Have C accept an alliance with A and an alliance with B; make sure A and B are not allied.",
+        "Place one SNIPER unit of C in a sector adjacent to T and POST a sniper order targeting T (the order is reported as SURVEILLANCE).",
+        "Have B move into T during the turn resolution and resolve the battle at T.",
+        "Observe that C's salvo is added to the attacker camp's ranged fire and strikes A's units and buildings; A's combat report shows losses without naming the shooter and the C-A alliance is still active.",
+        "Variant without game access: run the bounded harness above; the production SniperService with a real AllianceGraph backed by the two active alliances returns C's sniper in support.attackers(), and feeding that list into the production Battle.classicCombatConfiguration destroys defender A's unit."
+      ],
+      "observed_result": "Independent verifier recheck (production SniperService with a real AllianceGraph backed by active A-C and B-C alliances, production Battle, run offline inside the approved sandbox): Tests run: 2, Failures: 0, Errors: 0. collectDuelSupport(BOARD, TURN, target, attackerIds=[B], defenderIds=[A]) returns support.attackers() == [C's sniper] although C is allied with A, and support.independents() is empty. Feeding that list into Battle.classicCombatConfiguration(B, A, [B unit], [A unit]) destroys ally A's unit - journal 'Tir à distance : 500 PdF — 1 cible(s) détruite(s)', defender camp empty, 'Vainqueur : AttaquantB'. Standoff variant: with camps [[A],[B],[C]] C's snipers are attributed to camp 0 (ally A) instead of C's own camp 2."
+    },
+    "remediation": {
+      "strategy": "Make support-fire attribution alliance-aware: abstain when the shooter is allied with the opposing camp (resolve the order without effect), prefer direct camp membership over alliance when picking a camp, and, as defence in depth, drop targets owned by the shooter's allies from each support salvo.",
+      "code_changes": [
+        {
+          "file_name": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/SniperService.java",
+          "fixed_code": "boolean attackerAlly = inCamp(boardId, order.getPlayerId(), attackerIds);\nboolean defenderAlly = inCamp(boardId, order.getPlayerId(), defenderIds);\nif (attackerAlly && defenderAlly) {\n    // Allié aux deux camps : passe son tour, aucun tir ami possible.\n    resolved.add(order);\n    continue;\n}\nif (attackerAlly) {\n    attackers.add(unit);\n    resolved.add(order);\n} else if (defenderAlly) {\n    defenders.add(unit);\n    resolved.add(order);\n} else { ... }"
+        },
+        {
+          "file_name": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/SniperService.java",
+          "fixed_code": "private int campIndex(Long boardId, Long playerId, List<List<Long>> camps) {\n    for (int i = 0; i < camps.size(); i++) {\n        if (camps.get(i).contains(playerId)) {\n            return i;\n        }\n    }\n    for (int i = 0; i < camps.size(); i++) {\n        if (inCamp(boardId, playerId, camps.get(i))) {\n            return i;\n        }\n    }\n    return -1;\n}"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "low",
+        "reason": "Requires the unusual both-allied topology (an active alliance with each belligerent), a SNIPER unit adjacent to the target sector, and a battle at that sector in the same turn; the path is deterministic once those conditions hold."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "Game-integrity violation: an ally's salvo damages or destroys the victim's units and buildings and can eliminate its main character, while the alliance, free passage and mutual defence remain active and no betrayal flag/bonus is recorded; the victim cannot attribute the fire from the battle report."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Complete source trace from the sniper-order endpoint to Battle.destroyTarget, with the two sibling controls proving the intended no-friendly-fire policy, and an independently reproduced bounded check of the production SniperService (real AllianceGraph, both alliances active) and Battle classes that folds C's salvo into the attacker camp and destroys ally A's unit."
+    }
+  },
+  {
+    "fingerprint": "nml-ms/turn-resolution/turnlock-permit-accounting",
+    "title": "TurnLock permit accounting could admit two sessions or permanently lock a board",
+    "description": "A stale-session cleanup, a failed startSession or a finalize failure appeared to call Semaphore.release() without a matching acquire, which would let availablePermits exceed one (two concurrent sessions on the same board) or leave a board permanently isLocked().",
+    "claimed_root_cause": "TurnLock.release() is not paired one-to-one with tryAcquire() on every path, so the per-board semaphore could be inflated by the 2 h stale-session branch of startSession (release then remove, before the subsequent acquire) or by the catch block that releases after a partial start.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/TurnResolutionOrchestrator.java",
+        "line": 132,
+        "scope": "startSession",
+        "description": "Stale-session branch releases the lock and removes the session, then tryAcquire runs in the same synchronized block."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/TurnResolutionOrchestrator.java",
+        "line": 158,
+        "scope": "startSession",
+        "description": "The Session is only published to the map after the successful tryAcquire, and the catch releases only for an acquired permit."
+      },
+      {
+        "kind": "sink",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/TurnLock.java",
+        "line": 19,
+        "scope": "tryAcquire/release/isLocked",
+        "description": "Semaphore(1) with release() and isLocked() == availablePermits() == 0."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/TurnResolutionOrchestrator.java",
+        "line": 488,
+        "description": "finalizeTurn releases and removes only the session it holds, one release per acquired permit."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/TurnResolutionOrchestrator.java",
+        "line": 614,
+        "description": "abort releases only when sessions.remove() returned a session, so a duplicate DELETE is a no-op."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/TurnService.java",
+        "line": 96,
+        "description": "The atomic advanceTurn/setCurrentTurn paths take the same permit and release it in a finally after a successful tryAcquire."
+      }
+    ],
+    "reason": "Refuted by source. The only release without a local acquire is the stale-session branch, which is immediately followed by tryAcquire in the same synchronized block, so the permit count nets back to one and a Session in the map always widens the count by exactly one. A session is published only after a successful acquire, abort/finalize release only for the session they remove, and every other lock user releases in a finally after a successful acquire. No inflate-to-two or permanent-lock path exists.",
+    "verdict": "rejected"
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "nml-ms:admin-import-account-provisioning",
+    "title": "Per-game game master can create global accounts and rebind a player's account through POST /api/admin/players/import",
+    "description": "POST /api/admin/players/import is only guarded by the class-level @PreAuthorize(\"hasAnyRole('ADMIN', 'INSTANCE_ADMIN')\"), so a per-game game master (an INSTANCE_ADMIN derived from a board_admins row for the X-Board-Id selected game) can call it. When the optional multipart password is non-blank, AdminService.importPlayer calls ensureCredential(player.getName(), password): an absent username yields a new global credentials row with role USER and the MJ-chosen password, and the account is then bound to the imported player with player.setUserId. The import first deletes any homonym player on that board and never checks board.isPreparation(); the existing board-admin guard only refuses the MJ's own account, not a freshly minted one. The dedicated endpoint for the same account-to-player binding, PUT /api/admin/players/{id}/account, is hasRole('ADMIN') and refuses once the game has started. An MJ thus keeps platform account-provisioning authority (production closes self-registration unless an invite code is supplied) and, in an active game, can delete a player and rebind the seat to an account they created (or to an existing non-ADMIN account that is not already seated on that board), removing the legitimate owner's access and giving themselves a playable, login-capable player identity in a game they administer, contrary to the rule that a game master is never a player of the same game. A bounded MockMvc test on embedded PostgreSQL observed exactly this contrast: 403 for the MJ on linkAccount, 409 for the platform admin on the active game, then 200 for the MJ import, a new USER account with the chosen password, the victim player rebound to it, the previous owner unlinked, and a successful POST /api/login as that account; the verifier reproduced the same sequence independently.",
+    "root_cause": "The import endpoint inherits the class-level hasAnyRole(ADMIN,INSTANCE_ADMIN) (AdminController:50,187) and its password branch performs global account creation and per-player account binding (AdminService:98-105) with no platform-authority check and no board-phase check. ensureCredential only rejects an existing account whose role is exactly ADMIN (AdminService:254-262), and the board-admin guard at AdminService:100-103 only refuses the MJ's own account, so a freshly minted account is bound without objection and the MJ/player separation is defeated. The same state change is ADMIN-only and preparation-only through linkAccount (AdminController:129-135; AdminService:174-176), so the weakest parallel path grants the per-game MJ an authority the platform design reserves to ROLE_ADMIN and bypasses the lifecycle constraint enforced for the platform administrator.",
+    "intended_behavior": "Accounts are a platform-level resource: AGENTS.md:53 makes ADMIN the global role for accounts, AGENTS.md:109-110 and SECURITY.md:36 require platform operations to carry a method-level @PreAuthorize(\"hasRole('ADMIN')\"), and AGENTS.md:156 describes the platform admin as the API provisioning actor in production, where SECURITY.md section 6 requires the prod profile and closed or invite-only registration (application-prod.properties:48-49), enforced in AuthController.register:300-307. Account-to-player binding is also lifecycle-restricted: AdminService.linkAccount:174-176 and unlinkAccount:209-211 refuse once the board has started, the start-game confirmation warns that accounts can no longer be linked (game-setup.component.ts:220), and a game master must never be a player of the same game (AGENTS.md:55-57).",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/AdminController.java",
+        "line": 187,
+        "scope": "POST /api/admin/players/import",
+        "description": "The import endpoint has no method-level @PreAuthorize, so the class-level hasAnyRole('ADMIN','INSTANCE_ADMIN') at line 50 is the only authorization gate; the password request parameter is accepted at line 190 and forwarded at line 194."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/BoardScopeFilter.java",
+        "line": 100,
+        "scope": "grantGameMasterAuthority",
+        "description": "A board_admins row for the X-Board-Id selected game injects ROLE_INSTANCE_ADMIN into the request-scoped authentication; participates() accepts it, and line 131 explicitly exempts /api/admin/players/import from the game-master player-path confinement."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/AdminService.java",
+        "line": 90,
+        "scope": "importPlayer",
+        "description": "The existing homonym player on the selected board is deleted before recreation (lines 90-94) with no board.isPreparation() check, so the operation is effective in an active game."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/AdminService.java",
+        "line": 98,
+        "scope": "importPlayer password branch",
+        "description": "When password is non-blank, ensureCredential(player.getName(), password) is called and the result is bound to the player (line 104); neither the caller's role nor the board phase is checked here, and the existing board-admin guard (lines 100-103) only refuses the MJ's own account, not a newly minted one."
+      },
+      {
+        "kind": "propagation",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/AdminService.java",
+        "line": 265,
+        "scope": "ensureCredential",
+        "description": "A global credentials row is created for an absent username with role USER and the JSON-derived name and caller-chosen password (lines 265-269); only an existing role ADMIN is refused (lines 257-260), so an MJ-minted account is a real, login-capable platform identity."
+      },
+      {
+        "kind": "sink",
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/AdminService.java",
+        "line": 104,
+        "scope": "importPlayer",
+        "description": "player.setUserId(user.getId()) attaches the player seat to the MJ-created or MJ-chosen account; the previous account binding is lost with the deleted player row, which is the account-to-player mutation that linkAccount/unlinkAccount restrict to ROLE_ADMIN during preparation."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/AdminController.java",
+        "line": 50,
+        "description": "The only authorization on the import endpoint is the class-level hasAnyRole('ADMIN','INSTANCE_ADMIN')."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/AdminController.java",
+        "line": 129,
+        "description": "The intended account-linking endpoint PUT /api/admin/players/{id}/account is hasRole('ADMIN') at method level."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/AdminService.java",
+        "line": 174,
+        "description": "linkAccount refuses outside preparation (same guard in unlinkAccount at line 209); the import path has no equivalent check."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/AdminService.java",
+        "line": 257,
+        "description": "ensureCredential refuses only an existing account whose role is exactly ADMIN; creating a fresh USER account is not blocked."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/AdminService.java",
+        "line": 100,
+        "description": "The board-admin guard only rejects the MJ's own account ('Ce compte est MJ de cette partie') and cannot stop a freshly minted account from being bound to the seat."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/AuthController.java",
+        "line": 300,
+        "description": "The registration closure and invite-code gate protect only /api/register, not the import account-creation branch."
+      },
+      {
+        "file": "nml-ms/src/main/resources/application-prod.properties",
+        "line": 48,
+        "description": "Production deploys with app.registration.open=false (invite code optional), which the import path bypasses."
+      },
+      {
+        "file": "SECURITY.md",
+        "line": 36,
+        "description": "Stated policy: platform operations carry @PreAuthorize(\"hasRole('ADMIN')\") on the method."
+      },
+      {
+        "file": "AGENTS.md",
+        "line": 53,
+        "description": "Project rule: ADMIN is global (account, game creation, catalogue) while the MJ role is per game, so account provisioning is outside the per-game MJ's authority."
+      },
+      {
+        "file": "AGENTS.md",
+        "line": 55,
+        "description": "Project rule: a game master is never a player of the same game; the import lets the MJ bind a second, attacker-controlled account to a seat in their own game."
+      },
+      {
+        "file": "AGENTS.md",
+        "line": 110,
+        "description": "Project rule: platform actions must carry the method-level hasRole('ADMIN') override, which the import endpoint lacks."
+      },
+      {
+        "file": "nml-ui/src/app/pages/game-setup/game-setup.component.ts",
+        "line": 220,
+        "description": "The start-game confirmation states accounts can no longer be linked after turn 0, matching the backend preparation guard that the import bypasses."
+      },
+      {
+        "file": "nml-ms/src/main/java/com/mg/nmlonline/config/SecurityConfig.java",
+        "line": 65,
+        "description": "The URL rule /api/admin/** admits both ADMIN and INSTANCE_ADMIN, which is why the class-level annotation admits a per-game MJ."
+      },
+      {
+        "file": "nml-ms/src/test/java/com/mg/nmlonline/InstanceAccessTest.java",
+        "line": 332,
+        "description": "Existing repository test shows a per-game MJ reaching the import password branch: its request is refused only by ensureCredential's ADMIN-role check, not by the endpoint authorization."
+      },
+      {
+        "file": "agents/h9c-account/artifacts/import-provisioning-test.log",
+        "line": 374,
+        "description": "Local check output: '[AUDIT] minted account id=14 role=USER rebound player id=18 old owner still linked on board=false'; the log also records the 403 'Access denied: Access Denied', the successful login and BUILD SUCCESS (Tests run: 1, Failures: 0)."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authorization_role",
+        "description": "The caller is a per-game game master: a normal USER account holding a board_admins row for the game selected via X-Board-Id (INSTANCE_ADMIN for that request only), with no platform ADMIN role."
+      },
+      {
+        "kind": "data_state",
+        "description": "For the lifecycle impact the board is active (currentTurn >= 1); the JSON names an existing player to delete and rebind, or a free name to create a new seat."
+      },
+      {
+        "kind": "system_configuration",
+        "description": "Production profile deploys with self-registration closed (app.registration.open=false; invite code optional), so the import branch is the remaining account-creation door."
+      },
+      {
+        "kind": "user_interaction",
+        "description": "The game master sends a multipart player JSON and a non-blank password form field to /api/admin/players/import with their bearer token and the board's X-Board-Id."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Per-game game master of the targeted game: an ordinary USER account with a board_admins row for that board, no platform ADMIN role.",
+      "payloads": [
+        "multipart file field 'file' = audit_victim.json with body {\"name\":\"audit_victim\"}",
+        "multipart form field 'password' = Audit-Pwn-123!",
+        "POST /api/login body {\"username\":\"audit_victim\",\"password\":\"Audit-Pwn-123!\"}"
+      ],
+      "instructions": [
+        "Use a scratch copy of the repository at commit 98b4420 with a MockMvc test such as VerifyImportProvisioningTest.",
+        "Create an active board (Board.currentTurn=2), a USER game master, a board_admins row for that board, a victim player, and another USER account bound to that player.",
+        "Send PUT /api/admin/players/{victimId}/account with the game master bearer token and X-Board-Id: observe 403.",
+        "Send the same request with the platform admin token: observe 409 because the game has started.",
+        "Send POST /api/admin/players/import with the game master token, X-Board-Id, the JSON player file and password=Audit-Pwn-123!: observe 200.",
+        "Verify the credentials row exists with role USER and the chosen password, the recreated player is bound to it, the previous owner is unlinked, and POST /api/login with that password returns 200 and role USER."
+      ],
+      "observed_result": "Independently reproduced by the verifier on a fresh scratch copy of 98b4420 with a new MockMvc + embedded-PostgreSQL 14 test (VerifyImportProvisioningTest, run under the run-1 sandbox runner: bwrap --unshare-net, read-only repository, scratch-only writes, 600 s cap; command 'cd /tmp/work/src/nml-ms && ./mvnw -o -Dtest=VerifyImportProvisioningTest test'). Setup: board currentTurn=2 (active), MJ role USER with a board_admins row, victim player bound to another USER account. Results: MJ PUT /api/admin/players/{victimId}/account -> 403 (GlobalExceptionHandler logged 'Access denied: Access Denied'); platform-admin -> 409 (preparation guard); a plain participating USER import -> 403; MJ multipart import of a fresh name with password -> 200, creating credentials row 'v5verify_fresh' (id 14, role USER) whose caller-chosen password verified, bound to new player seat id 18; a second MJ import of the existing victim name -> 200, creating another USER credentials row (id 15), deleting the original player row, rebinding recreated seat id 19 to it, with the previous owner no longer linked; POST /api/login with the minted password -> 200 role USER. Tests run: 1, Failures: 0, Errors: 0, BUILD SUCCESS. The candidate's promoted log agents/h9c-account/artifacts/import-provisioning-test.log records the same 403/409/200 contrast with its own ids ('minted account id=14 role=USER rebound player id=18 old owner still linked on board=false', successful login, BUILD SUCCESS)."
+    },
+    "remediation": {
+      "strategy": "Reserve the account-provisioning branch (a non-blank password) to ROLE_ADMIN, keep MJs able to import account-less players, and mirror linkAccount's preparation guard before any account binding so account-to-player links cannot change once the game has started; align the import's username/password validation with RegisterRequest.",
+      "code_changes": [
+        {
+          "file_name": "nml-ms/src/main/java/com/mg/nmlonline/api/controller/AdminController.java",
+          "fixed_code": "    @PostMapping(value = \"/players/import\", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)\n    public ResponseEntity<PlayerDto> importPlayer(\n            @RequestParam(\"file\") MultipartFile file,\n            @RequestParam(value = \"password\", required = false) String password,\n            HttpServletRequest request\n    ) throws java.io.IOException {\n        if (password != null && !password.isBlank() && !request.isUserInRole(\"ADMIN\")) {\n            throw new SecurityException(\"La création de compte est réservée à l'administrateur plateforme\");\n        }\n        String jsonContent = new String(file.getBytes(), StandardCharsets.UTF_8);\n        return ResponseEntity.ok(adminService.importPlayerDto(jsonContent, password, boardId(request)));\n    }"
+        },
+        {
+          "file_name": "nml-ms/src/main/java/com/mg/nmlonline/domain/service/AdminService.java",
+          "fixed_code": "        if (password != null && !password.isBlank()) {\n            Board targetBoard = boardService.getBoardByIdForUpdate(boardId)\n                    .orElseThrow(() -> new IllegalArgumentException(\"Plateau introuvable : \" + boardId));\n            if (!targetBoard.isPreparation()) {\n                throw new IllegalStateException(\"La partie a déjà démarré : impossible de relier un compte\");\n            }\n            User user = ensureCredential(player.getName(), password);\n            if (boardAdminRepository.existsByBoardIdAndUserId(boardId, user.getId())) {\n                throw new IllegalStateException(\n                        \"Ce compte est MJ de cette partie : un MJ ne peut pas être joueur\");\n            }\n            player.setUserId(user.getId());\n        }"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "high",
+        "reason": "Any delegated per-game game master can perform it with one authenticated multipart import request; no timing, race, or data prerequisite beyond the board they administer, and the verifier reproduced it end-to-end."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "It restores platform account-provisioning authority to a per-game principal (closed/invite-only registration bypass) and, in an active game, installs a login-capable attacker-controlled credential on a player seat by deleting and rebinding the player, removing the legitimate owner's access and defeating the rule that a game master is never a player of the same game; no platform role is obtained and existing password hashes are never rewritten."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Complete source trace at commit 98b4420 with the intended sibling controls identified, plus the candidate's promoted bounded log and an independent verifier reproduction on embedded PostgreSQL 14 observing the 403/409/200 contrast, a minted USER credential that logs in, and a victim seat deleted and rebound in an active game."
+    }
+  }
+]
