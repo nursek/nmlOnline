@@ -24,6 +24,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -151,7 +152,7 @@ class InstanceAccessTest {
     }
 
     @Test
-    @DisplayName("sans en-tête : 400 avec plusieurs parties, 400 si invalide, 404 si inconnue ou hors portée")
+    @DisplayName("sans en-tête : 400 avec plusieurs parties, 400 si invalide, 403 si inconnue ou hors portée")
     void headerValidationFailsClosed() throws Exception {
         Long firstBoardId = DemoFixtures.mainBoardId(boardRepository);
         secondBoard = createBoard("Partie en-tête");
@@ -175,7 +176,7 @@ class InstanceAccessTest {
         mockMvc.perform(get("/api/turn/current")
                         .header("Authorization", "Bearer " + token)
                         .header("X-Board-Id", "999999"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -315,7 +316,7 @@ class InstanceAccessTest {
     }
 
     @Test
-    @DisplayName("un MJ ne peut pas réinitialiser le mot de passe d'un compte privilégié via l'import")
+    @DisplayName("un MJ ne peut pas provisionner de compte via l'import")
     void gameMasterCannotResetPrivilegedPasswordThroughImport() throws Exception {
         secondBoard = createBoard("Partie import");
         gameMaster = createUser("mj_import");
@@ -338,13 +339,32 @@ class InstanceAccessTest {
                             .header("X-Board-Id", String.valueOf(secondBoard.getId())))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.detail").value(
-                            "Le compte 'compte_reserve_import' est réservé et ne peut pas être lié à un joueur"));
+                            "La création de compte est réservée à l'administrateur plateforme"));
 
             assertEquals("hash-avant",
                     userRepository.findByUsername("compte_reserve_import").getPassword());
         } finally {
             userRepository.deleteById(savedReserved.getId());
         }
+    }
+
+    @Test
+    @DisplayName("l'import avec mot de passe est refusé après le démarrage de la partie")
+    void platformAdminCannotImportAccountAfterStart() throws Exception {
+        Long boardId = DemoFixtures.mainBoardId(boardRepository);
+        String adminToken = DemoFixtures.tokenFor(
+                userRepository.findByUsername(TestDataInitializer.ADMIN), jwtService);
+
+        mockMvc.perform(multipart("/api/admin/players/import")
+                        .file(new MockMultipartFile("file", "joueur.json",
+                                MediaType.APPLICATION_JSON_VALUE,
+                                "{\"name\":\"audit_active_import\"}".getBytes()))
+                        .param("password", "whatever123")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .header("X-Board-Id", String.valueOf(boardId)))
+                .andExpect(status().isConflict());
+
+        assertNull(userRepository.findByUsername("audit_active_import"));
     }
 
     private Board createBoard(String name) {

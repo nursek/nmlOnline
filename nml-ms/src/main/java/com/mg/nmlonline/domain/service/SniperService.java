@@ -36,6 +36,8 @@ import java.util.stream.Collectors;
 @Transactional
 public class SniperService {
 
+    private static final int AMBIGUOUS_CAMP = -2;
+
     private final SniperOrderRepository sniperOrderRepository;
     private final UnitRepository unitRepository;
     private final AllianceGraph allianceGraph;
@@ -83,10 +85,15 @@ public class SniperService {
             if (unit == null) {
                 continue;
             }
-            if (inCamp(boardId, order.getPlayerId(), attackerIds)) {
+            boolean attackerAlly = inCamp(boardId, order.getPlayerId(), attackerIds);
+            boolean defenderAlly = inCamp(boardId, order.getPlayerId(), defenderIds);
+            // Allié aux deux camps : passe son tour, un tir de soutien ne frappe jamais un allié.
+            if (attackerAlly && defenderAlly) {
+                resolved.add(order);
+            } else if (attackerAlly) {
                 attackers.add(unit);
                 resolved.add(order);
-            } else if (inCamp(boardId, order.getPlayerId(), defenderIds)) {
+            } else if (defenderAlly) {
                 defenders.add(unit);
                 resolved.add(order);
             } else {
@@ -110,6 +117,10 @@ public class SniperService {
                 continue;
             }
             int camp = campIndex(boardId, order.getPlayerId(), camps);
+            if (camp == AMBIGUOUS_CAMP) {
+                resolved.add(order);
+                continue;
+            }
             if (camp < 0) {
                 independentUnits.computeIfAbsent(order.getPlayerId(), key -> new ArrayList<>()).add(unit);
                 independentOrders.computeIfAbsent(order.getPlayerId(), key -> new ArrayList<>()).add(order);
@@ -447,11 +458,24 @@ public class SniperService {
     }
 
     private int campIndex(Long boardId, Long playerId, List<List<Long>> camps) {
+        int direct = -1;
+        int allied = -1;
+        int alliedCamps = 0;
         for (int i = 0; i < camps.size(); i++) {
             if (inCamp(boardId, playerId, camps.get(i))) {
-                return i;
+                alliedCamps++;
+                allied = i;
+                if (camps.get(i).contains(playerId)) {
+                    direct = i;
+                }
             }
         }
-        return -1;
+        if (direct >= 0) {
+            return alliedCamps > 1 ? AMBIGUOUS_CAMP : direct;
+        }
+        if (alliedCamps > 1) {
+            return AMBIGUOUS_CAMP;
+        }
+        return allied;
     }
 }

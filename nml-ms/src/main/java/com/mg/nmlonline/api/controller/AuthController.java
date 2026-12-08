@@ -305,6 +305,9 @@ public class AuthController {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Code d'invitation invalide");
             }
         }
+        if (userService.isReservedUsername(req.getUsername())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce pseudo est réservé");
+        }
         if (userService.findByUsername(req.getUsername()) != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Utilisateur déjà existant");
         }

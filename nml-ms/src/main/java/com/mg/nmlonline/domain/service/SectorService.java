@@ -37,9 +37,11 @@ public class SectorService {
         List<Sector> playerSectors = sectorRepository.findByOwnerId(playerId);
         for (Sector sector : playerSectors) {
             for (Unit unit : new ArrayList<>(sector.getArmy())) {
-                em.remove(unit);
+                if (playerId.equals(unit.getPlayerId())) {
+                    sector.getArmy().remove(unit);
+                    em.remove(unit);
+                }
             }
-            sector.getArmy().clear();
             sector.setOwnerId(null);
             sector.setColor("#ffffff");
             sector.getStats().setTotalAtk(0.0);

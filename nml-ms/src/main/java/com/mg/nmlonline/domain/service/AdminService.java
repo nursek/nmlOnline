@@ -81,6 +81,14 @@ public class AdminService {
     /** Import JSON : supprime un joueur homonyme au préalable ; si password est fourni, crée le compte User absent (un compte existant n'est jamais modifié). */
     @Transactional
     public Player importPlayer(String jsonContent, String password, Long boardId) throws IOException {
+        if (password != null && !password.isBlank()) {
+            Board targetBoard = boardService.getBoardByIdForUpdate(boardId)
+                    .orElseThrow(() -> new IllegalArgumentException("Plateau introuvable : " + boardId));
+            if (!targetBoard.isPreparation()) {
+                throw new IllegalStateException(
+                        "La partie a déjà démarré : impossible de relier un compte");
+            }
+        }
         PlayerImportService.PlayerDTO dto = playerImportService.parse(jsonContent);
         Player player = playerImportService.importPlayer(dto, boardId);
         if (player == null) {
@@ -252,6 +260,10 @@ public class AdminService {
     }
 
     private User ensureCredential(String username, String password) {
+        if (userService.isReservedUsername(username)) {
+            throw new SecurityException(
+                    "Le pseudo '" + username + "' est réservé à l'administrateur plateforme");
+        }
         User user = userRepository.findByUsername(username);
         if (user != null) {
             if ("ADMIN".equals(user.getRole())) {
