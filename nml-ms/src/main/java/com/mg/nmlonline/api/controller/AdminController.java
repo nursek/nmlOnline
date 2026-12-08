@@ -190,6 +190,10 @@ public class AdminController {
             @RequestParam(value = "password", required = false) String password,
             HttpServletRequest request
     ) throws java.io.IOException {
+        if (password != null && !password.isBlank() && !request.isUserInRole("ADMIN")) {
+            throw new SecurityException(
+                    "La création de compte est réservée à l'administrateur plateforme");
+        }
         String jsonContent = new String(file.getBytes(), StandardCharsets.UTF_8);
         return ResponseEntity.ok(adminService.importPlayerDto(jsonContent, password, boardId(request)));
     }

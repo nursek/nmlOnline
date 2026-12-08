@@ -13,7 +13,15 @@ public class JwtSecretValidator {
             "test-secret-key-for-ci-at-least-32-chars-long",
             "test-pepper-value-for-ci-tests-only",
             "ci-jwt-secret-rotated-2026-not-for-production",
-            "ci-pepper-rotated-2026");
+            "ci-pepper-rotated-2026",
+            "default-secret-key-very-long-for-hmac-sha256-change-in-prod",
+            "votre-cle-secrete-jwt-tres-longue-minimum-32-caracteres",
+            "votre-cle-secrete-jwt-tres-longue-minimum-32-caracteres-pour-hs256",
+            "votre-cle-secrete-jwt-tres-longue-minimum-32-caracteres-pour-hs512",
+            "secret-key-very-long-for-hmac-sha256-1234567890",
+            "default-pepper-secret-change-in-production",
+            "votre-pepper-secret-pour-hash-refresh-token-change-in-prod",
+            "your-16+-char-production-pepper");
 
     // Refus par défaut : le dépôt publie des exemples de dev, une liste noire seule les laisse passer.
     private static final Pattern PLACEHOLDER = Pattern.compile(

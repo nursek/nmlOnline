@@ -114,27 +114,6 @@ public class BoardService {
                 .map(board -> board.getSector(sectorNumber));
     }
 
-    public boolean assignOwnerToSector(Long boardId, int sectorNumber, Long playerId, String colorHex) {
-        Optional<Board> boardOpt = getBoardById(boardId);
-        if (boardOpt.isEmpty()) {
-            return false;
-        }
-
-        Board board = boardOpt.get();
-        if (playerId != null && playerRepository.findById(playerId)
-                .map(player -> !boardId.equals(player.getBoardId()))
-                .orElse(true)) {
-            return false;
-        }
-        try {
-            board.assignOwner(sectorNumber, playerId, colorHex);
-            boardRepository.save(board);
-            return true;
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
-    }
-
     public boolean areNeighbors(Long boardId, int sector1, int sector2) {
         return getBoardById(boardId)
                 .map(board -> board.areNeighbors(sector1, sector2))

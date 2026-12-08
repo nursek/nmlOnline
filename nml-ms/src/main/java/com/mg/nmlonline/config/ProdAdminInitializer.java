@@ -23,7 +23,7 @@ import jakarta.annotation.PostConstruct;
 @Profile("prod")
 public class ProdAdminInitializer {
 
-    private static final String ADMIN_USERNAME = "admin";
+    private static final String ADMIN_USERNAME = UserService.BOOTSTRAP_ADMIN_USERNAME;
     private static final String ADMIN_ROLE = "ADMIN";
 
     private final UserRepository userRepository;
@@ -52,9 +52,15 @@ public class ProdAdminInitializer {
             createAdmin();
             log.info("[PROD] Compte admin '{}' créé depuis ADMIN_PASSWORD.", ADMIN_USERNAME);
         } else {
+            // Un compte non administrateur qui détient ce pseudo ne doit jamais être promu par le boot.
+            if (!ADMIN_ROLE.equals(user.getRole())) {
+                throw new IllegalStateException(
+                        "Le pseudo '" + ADMIN_USERNAME + "' appartient à un compte non administrateur : démarrage refusé.");
+            }
             user.setPassword(userService.encodePassword(adminPassword));
             user.setRole(ADMIN_ROLE);
             userRepository.save(user);
+            userService.resetRefreshToken(user);
             log.info("[PROD] Mot de passe admin '{}' ré-appliqué depuis ADMIN_PASSWORD.", ADMIN_USERNAME);
         }
     }

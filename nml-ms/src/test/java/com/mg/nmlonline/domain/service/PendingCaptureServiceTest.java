@@ -38,6 +38,9 @@ class PendingCaptureServiceTest {
     @Mock
     PlayerRepository playerRepository;
 
+    @Mock
+    TurnLock turnLock;
+
     @InjectMocks
     PendingCaptureService service;
 
@@ -157,5 +160,46 @@ class PendingCaptureServiceTest {
 
         assertTrue(pending.isResolved());
         verify(repository).save(pending);
+    }
+
+    @Test
+    @DisplayName("resolve refuse un joueur qui n'est pas candidat à la capture")
+    void resolveRefusesNonCandidate() {
+        PendingCapture pending = PendingCapture.create(7L, 1, 3, List.of(42L));
+        pending.setId(11L);
+        when(repository.findById(11L)).thenReturn(Optional.of(pending));
+
+        assertThrows(IllegalArgumentException.class, () -> service.resolve(7L, 11L, 99L));
+        verify(boardRepository, never()).save(any(Board.class));
+    }
+
+    @Test
+    @DisplayName("resolve refuse de céder le secteur à un joueur éliminé")
+    void resolveRefusesEliminatedCandidate() {
+        Board board = boardWithSector();
+        PendingCapture pending = PendingCapture.create(7L, 1, 3, List.of(42L));
+        pending.setId(11L);
+        Player candidate = new Player("Elimine");
+        candidate.setId(42L);
+        candidate.setBoardId(7L);
+        candidate.eliminate(com.mg.nmlonline.domain.model.player.EliminationCause.MAIN_CHARACTER_KILLED, 2);
+        when(repository.findById(11L)).thenReturn(Optional.of(pending));
+        when(boardRepository.findById(7L)).thenReturn(Optional.of(board));
+        when(playerRepository.findById(42L)).thenReturn(Optional.of(candidate));
+
+        assertThrows(IllegalArgumentException.class, () -> service.resolve(7L, 11L, 42L));
+        assertNull(board.getSector(1).getOwnerId());
+    }
+
+    @Test
+    @DisplayName("resolve refuse pendant une résolution de tour ouverte")
+    void resolveRefusesWhileResolutionLocked() {
+        PendingCapture pending = PendingCapture.create(7L, 1, 3, List.of(42L));
+        pending.setId(11L);
+        when(repository.findById(11L)).thenReturn(Optional.of(pending));
+        when(turnLock.isLocked(7L)).thenReturn(true);
+
+        assertThrows(IllegalStateException.class, () -> service.resolve(7L, 11L, 42L));
+        verify(boardRepository, never()).save(any(Board.class));
     }
 }
