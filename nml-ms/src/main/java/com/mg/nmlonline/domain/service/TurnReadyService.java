@@ -27,6 +27,8 @@ public class TurnReadyService {
     }
 
     public TurnStatusDto endTurn(Long userId, Long boardId) {
+        Player player = playerRepository.findByUserIdAndBoardIdForUpdate(userId, boardId)
+                .orElseThrow(() -> new IllegalArgumentException("Joueur introuvable"));
         Board board = boardRepository.findByIdForUpdate(boardId)
                 .orElseThrow(() -> new IllegalArgumentException("Plateau introuvable : " + boardId));
         if (board.isFinished()) {
@@ -41,8 +43,6 @@ public class TurnReadyService {
         if (turnLock.isLocked(boardId)) {
             throw new IllegalStateException("La résolution du tour est en cours");
         }
-        Player player = playerRepository.findByUserIdAndBoardIdForUpdate(userId, boardId)
-                .orElseThrow(() -> new IllegalArgumentException("Joueur introuvable"));
         if (player.isComputer()) {
             throw new IllegalStateException("Un joueur ordinateur joue automatiquement");
         }

@@ -126,15 +126,22 @@ Réponses et commentaires en **français** ; README en anglais (guide SVG en fra
   `TurnService.cachedTurns` (`publishTurn(boardId, turn)` avant commit, purge sur rollback).
   Sessions de l'orchestrateur en mémoire (une par partie), JVM unique, perdues au redémarrage ; `AdminController`
   sérialise les étapes par `synchronized` hors transaction.
+- **Résolution automatique** : `Board.autoResolve` fait jouer les joueurs `COMPUTER`
+  (`ComputerPlayerService`, une transaction atomique par joueur) puis enchaîne la boucle de
+  `TurnResolutionOrchestrator` via `AutoTurnService` quand tous les humains vivants ont terminé
+  (`POST /api/turn/end`, `TurnReadyService`) ou qu'aucun humain ne reste. `TurnEndedFilter` refuse
+  les mutations d'un humain jusqu'au tour suivant ; le MJ garde la main sur la résolution manuelle.
 - **Scénarios dev** : `TurnResolutionScenarioSeeder.resetScenarioArena` supprime les
   `EliminationEvent`/`GazetteIssue` du board ; sinon le podium et l'archive de démo gardent des
   fantômes. `POST /api/admin/dev/seed-end-game` termine la partie avec `nursek` survivant et crée
   le brouillon final (one-shot).
 - **Tour 0 / démarrage** : `BoardService.saveBoard` place toute nouvelle partie à `currentTurn=0` ;
   ne pas persister un `new Board()` directement. `GameSetupService.startGame` verrouille les
-  joueurs par id croissant puis le board, exige un compte et un secteur par joueur, place les
-  restes, classe les unités sans classe en `LEGER`, passe à 1, renseigne `started_at` et publie
-  le cache. `PreparationPhaseFilter` refuse les mutations hors préparation/alliances/notes/admin
+  joueurs par id croissant puis le board, exige un compte pour les joueurs humains uniquement
+  (un joueur `COMPUTER` n'a pas de compte et est préparé automatiquement par
+  `ComputerPlayerService.prepareForStart`) et un secteur par joueur, place les restes, classe
+  les unités sans classe en `LEGER`, passe à 1, renseigne `started_at` et publie le cache.
+  `PreparationPhaseFilter` refuse les mutations hors préparation/alliances/notes/admin
   pendant le tour 0 ; les échanges restent fermés jusqu'au tour 2.
 - **Démo** : `PlayerStartupImporter` passe aussi par `GameSetupService.startGame` au boot — les
   plateaux de démo sont démarrés (tour 1…), jamais laissés en tour 0.

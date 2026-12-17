@@ -111,7 +111,9 @@ create board ──► turn 0 (preparation) ──► turn 1..n ──► finish
    When `Board.autoResolve` is enabled, `TurnReadyService` + `AutoTurnService` run the same loop
    without a game master once every living human has ended the turn: `ComputerPlayerService`
    plays the computer players first (one transaction per player, same business services), then
-   the orchestrator resolves conflicts, eliminations and finalisation automatically.
+   the orchestrator resolves conflicts, eliminations and finalisation automatically. With no
+   living human left, `AutoTurnService` keeps resolving computer-only turns until the game ends
+   (or until only one living player would remain).
 5. **Combat** — `Battle` (`domain/model/battle`) is a pure engine. Every random draw goes through
    an injected `RandomSource`, so tests script the dice and no test is probabilistic.
 6. **End** — `GameEndService.finishIfOver` records `finishedAt` and the winner when one player

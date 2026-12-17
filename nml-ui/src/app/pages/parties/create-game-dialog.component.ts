@@ -254,6 +254,7 @@ export class CreateGameDialogComponent {
           mapImageUrl,
           svgOverlayUrl,
           this.name().trim() || undefined,
+          this.autoResolve(),
         ),
       );
       this.dialogRef.close(board);

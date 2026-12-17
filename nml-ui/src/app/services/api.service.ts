@@ -490,12 +490,14 @@ export class ApiService {
     mapImageUrl?: string,
     svgOverlayUrl?: string,
     name?: string,
+    autoResolve?: boolean,
   ): Observable<Board> {
     const formData = new FormData();
     formData.append('file', file);
     if (mapImageUrl) formData.append('mapImageUrl', mapImageUrl);
     if (svgOverlayUrl) formData.append('svgOverlayUrl', svgOverlayUrl);
     if (name) formData.append('name', name);
+    if (autoResolve !== undefined) formData.append('autoResolve', String(autoResolve));
     return this.http.post<Board>(`${this.baseUrl}/admin/boards/import`, formData);
   }
 

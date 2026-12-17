@@ -239,9 +239,12 @@ public class AdminController {
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "mapImageUrl", required = false) String mapImageUrl,
             @RequestParam(value = "svgOverlayUrl", required = false) String svgOverlayUrl,
-            @RequestParam(value = "name", required = false) String name) throws java.io.IOException {
+            @RequestParam(value = "name", required = false) String name,
+            @RequestParam(value = "autoResolve", required = false) Boolean autoResolve)
+            throws java.io.IOException {
         String jsonContent = new String(file.getBytes(), StandardCharsets.UTF_8);
-        return ResponseEntity.ok(adminService.importBoardDto(jsonContent, mapImageUrl, svgOverlayUrl, name));
+        return ResponseEntity.ok(adminService.importBoardDto(jsonContent, mapImageUrl, svgOverlayUrl,
+                name, autoResolve));
     }
 
     @GetMapping("/turn/current")

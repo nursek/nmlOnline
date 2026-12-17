@@ -565,7 +565,9 @@ export class NavbarComponent {
       const updated = await this.turnState.endTurn();
       if (updated.currentTurn !== previousTurn || updated.gameFinished) {
         window.location.reload();
+        return;
       }
+      this.playerStatus.reload();
     } catch (error) {
       this.snackBar.open(httpErrorMessage(error, 'Impossible de terminer le tour'), 'Fermer', {
         duration: 6000,

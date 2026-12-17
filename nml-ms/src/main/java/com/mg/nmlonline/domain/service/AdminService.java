@@ -422,13 +422,16 @@ public class AdminService {
     /** Import board.json. Les URLs fournies override celles du JSON ; un nom explicite déjà pris est refusé. */
     @Transactional
     public Board importBoard(String jsonContent, String mapImageUrl, String svgOverlayUrl,
-                             String requestedName) throws IOException {
+                             String requestedName, Boolean autoResolve) throws IOException {
         Board board = boardImportService.importBoardFromJson(jsonContent);
         if (mapImageUrl != null && !mapImageUrl.isBlank()) {
             board.setMapImageUrl(mapImageUrl);
         }
         if (svgOverlayUrl != null && !svgOverlayUrl.isBlank()) {
             board.setSvgOverlayUrl(svgOverlayUrl);
+        }
+        if (autoResolve != null) {
+            board.setAutoResolve(autoResolve);
         }
         String boardName = requestedName != null && !requestedName.isBlank()
                 ? requestedName.trim()
@@ -448,8 +451,9 @@ public class AdminService {
     /** Idem : boardMapper parcourt sectorsList et ses sous-collections (LAZY). */
     @Transactional
     public BoardDto importBoardDto(String jsonContent, String mapImageUrl, String svgOverlayUrl,
-                                   String requestedName) throws IOException {
-        Board board = importBoard(jsonContent, mapImageUrl, svgOverlayUrl, requestedName);
+                                   String requestedName, Boolean autoResolve) throws IOException {
+        Board board = importBoard(jsonContent, mapImageUrl, svgOverlayUrl, requestedName,
+                autoResolve);
         return boardMapper.toDto(board);
     }
 }

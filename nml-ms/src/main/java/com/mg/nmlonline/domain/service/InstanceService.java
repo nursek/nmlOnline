@@ -45,6 +45,6 @@ public class InstanceService {
                 player == null ? null : player.getId(),
                 player == null ? null : player.getName(),
                 player != null && player.isEliminated(),
-                role, participant, board.isAutoResolve());
+                role, participant);
     }
 }

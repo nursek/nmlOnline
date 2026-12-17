@@ -599,10 +599,11 @@ In a game with automatic resolution (`Board.autoResolve`, checkbox when creating
 toggle in `/admin/partie`), each human marks their turn finished from the top bar
 (`POST /api/turn/end`). Once all living humans are done, the server plays the computer players,
 then runs the whole resolution loop (hops, battles, eliminations, captures, finalize) and
-advances the turn under `TurnLock`; the game master can still take over from the resolution
-page. `TurnEndedFilter` refuses player mutations after their turn is finished until the next
-turn. The `arcs-1v1` preset ("Carte 6 Joueurs (1v1)") uses the six-player map with two opposite
-starting spots and pre-checks automatic resolution.
+advances the turn under `TurnLock`; if no living human remains, computer-only turns keep
+resolving automatically until the game ends or a human can play again. The game master can still
+take over from the resolution page. `TurnEndedFilter` refuses player mutations after their turn
+is finished until the next turn. The `arcs-1v1` preset ("Carte 6 Joueurs (1v1)") uses the
+six-player map with two opposite starting spots and pre-checks automatic resolution.
 
 ### Combat logs
 

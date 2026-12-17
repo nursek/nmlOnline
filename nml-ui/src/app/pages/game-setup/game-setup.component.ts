@@ -384,14 +384,11 @@ export class GameSetupComponent {
 
   async toggleAutoResolve(enabled: boolean): Promise<void> {
     if (!this.preparation()) return;
-    if (
-      await this.run(
-        () => firstValueFrom(this.api.adminSetAutoResolve(enabled)),
-        enabled ? 'Résolution automatique activée' : 'Résolution automatique désactivée',
-      )
-    ) {
-      this.activeBoard.reload();
-    }
+    await this.run(
+      () => firstValueFrom(this.api.adminSetAutoResolve(enabled)),
+      enabled ? 'Résolution automatique activée' : 'Résolution automatique désactivée',
+    );
+    this.activeBoard.reload();
   }
 
   private linkedUserIds(): number[] {

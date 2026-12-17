@@ -2,6 +2,7 @@ package com.mg.nmlonline.domain.service;
 
 import com.mg.nmlonline.EmbeddedPostgresTest;
 import com.mg.nmlonline.domain.model.player.Player;
+import com.mg.nmlonline.domain.model.board.Board;
 import com.mg.nmlonline.DemoFixtures;
 import com.mg.nmlonline.infrastructure.repository.BoardRepository;
 import com.mg.nmlonline.infrastructure.repository.PlayerRepository;
@@ -52,6 +53,14 @@ class AdminExportImportTest {
     void boardImportRejectsUnknownField() {
         assertThrows(JacksonException.class,
                 () -> boardImportService.importBoardFromJson("{\"name\":\"Carte\",\"champInconnu\":1}"));
+    }
+
+    @Test
+    @DisplayName("Import board : le champ autoResolve est relu")
+    void boardImportReadsAutoResolve() throws Exception {
+        Board board = boardImportService.importBoardFromJson(
+                "{\"name\":\"Carte\",\"autoResolve\":true,\"sectors\":[]}");
+        assertTrue(board.isAutoResolve());
     }
 
     @Test

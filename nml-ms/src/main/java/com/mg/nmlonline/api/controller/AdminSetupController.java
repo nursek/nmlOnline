@@ -7,6 +7,7 @@ import com.mg.nmlonline.api.dto.AdminStartingSectorsRequestDto;
 import com.mg.nmlonline.api.dto.AdminTemplatePlayerRequestDto;
 import com.mg.nmlonline.api.dto.PlayerDto;
 import com.mg.nmlonline.config.BoardScopeFilter;
+import com.mg.nmlonline.domain.service.AutoTurnService;
 import com.mg.nmlonline.domain.service.GameSetupService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -23,9 +24,12 @@ import java.util.Map;
 public class AdminSetupController {
 
     private final GameSetupService gameSetupService;
+    private final AutoTurnService autoTurnService;
 
-    public AdminSetupController(GameSetupService gameSetupService) {
+    public AdminSetupController(GameSetupService gameSetupService,
+                                AutoTurnService autoTurnService) {
         this.gameSetupService = gameSetupService;
+        this.autoTurnService = autoTurnService;
     }
 
     @PostMapping("/players/template")
@@ -59,7 +63,9 @@ public class AdminSetupController {
 
     @PostMapping("/board/start")
     public ResponseEntity<Void> startGame(HttpServletRequest httpRequest) {
-        gameSetupService.startGame(boardId(httpRequest));
+        Long boardId = boardId(httpRequest);
+        gameSetupService.startGame(boardId);
+        autoTurnService.resolveIfReady(boardId);
         return ResponseEntity.noContent().build();
     }
 

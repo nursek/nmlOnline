@@ -185,4 +185,23 @@ class ComputerPlayersAutoTurnTest extends DemoDatabaseReset {
         assertFalse(orders.isEmpty(), "L'ordinateur doit attaquer le secteur ennemi adjacent");
         assertTrue(orders.stream().anyMatch(order -> order.getToSectorNumber() == 3));
     }
+
+    @Test
+    @DisplayName("La résolution automatique résout un combat entre un ordinateur et un humain")
+    void autoTurnResolvesBattleAgainstHuman() {
+        Board board = createDuelBoard();
+        Long boardId = board.getId();
+        Long humanId = createTemplatePlayer(boardId, "Humain", List.of(3), null);
+        createTemplatePlayer(boardId, "Ordinateur", List.of(4), "COMPUTER");
+        adminService.linkAccount(humanId, TestDataInitializer.USER_1);
+        gameSetupService.setAutoResolve(boardId, true);
+        gameSetupService.startGame(boardId);
+        Long humanUserId = userRepository.findByUsername(TestDataInitializer.USER_1).getId();
+
+        assertTrue(turnReadyService.endTurn(humanUserId, boardId).turnEnded());
+        assertTrue(autoTurnService.resolveIfReady(boardId));
+
+        assertEquals(2, boardRepository.findById(boardId).orElseThrow().getCurrentTurn(),
+                "Le combat contre l'humain doit être résolu par la boucle automatique");
+    }
 }

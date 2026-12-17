@@ -61,6 +61,7 @@ public class BoardImportService {
         if (dto.presetKey != null) {
             board.setPresetKey(dto.presetKey);
         }
+        board.setAutoResolve(dto.autoResolve);
 
         if (dto.sectors != null && !dto.sectors.isEmpty()) {
             for (SectorDTO sectorDto : dto.sectors) {
@@ -174,6 +175,7 @@ public class BoardImportService {
         public String mapImageUrl;
         public String svgOverlayUrl;
         public String presetKey;
+        public boolean autoResolve;
         public List<SectorDTO> sectors;
     }
 
@@ -196,4 +198,3 @@ public class BoardImportService {
         public List<String> equipments;
     }
 }
-

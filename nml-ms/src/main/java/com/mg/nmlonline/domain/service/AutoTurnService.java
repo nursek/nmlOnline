@@ -48,62 +48,86 @@ public class AutoTurnService {
             return false;
         }
         try {
-            Board board = boardRepository.findById(boardId).orElse(null);
-            if (board == null || !board.isAutoResolve() || board.isFinished()
-                    || board.isPreparation() || turnLock.isLocked(boardId)) {
-                return false;
-            }
-            int turn = board.getCurrentTurn();
-            List<Player> humansAlive = playerRepository.findByBoardId(boardId).stream()
-                    .filter(player -> !player.isComputer() && !player.isEliminated())
-                    .toList();
-            if (humansAlive.isEmpty()
-                    || humansAlive.stream().anyMatch(player -> !player.hasEndedTurn(turn))) {
-                return false;
-            }
-            computerPlayerService.playTurn(boardId);
-            synchronized (turnResolutionOrchestrator) {
-                Board current = boardRepository.findById(boardId).orElse(null);
-                if (current == null || current.isFinished() || current.getCurrentTurn() != turn) {
-                    return false;
+            boolean resolved = false;
+            while (true) {
+                Board board = boardRepository.findById(boardId).orElse(null);
+                if (board == null || !board.isAutoResolve() || board.isFinished()
+                        || board.isPreparation() || turnLock.isLocked(boardId)) {
+                    return resolved;
                 }
-                TurnResolutionStateDto state;
-                try {
-                    state = turnResolutionOrchestrator.startSession(boardId);
-                } catch (IllegalStateException e) {
-                    logger.info("Résolution automatique non démarrée (partie {}, tour {}) : {}",
-                            boardId, turn, e.getMessage());
-                    return false;
+                int turn = board.getCurrentTurn();
+                List<Player> humansAlive = playerRepository.findByBoardId(boardId).stream()
+                        .filter(player -> !player.isComputer() && !player.isEliminated())
+                        .toList();
+                if (!humansAlive.isEmpty()
+                        && humansAlive.stream().anyMatch(player -> !player.hasEndedTurn(turn))) {
+                    return resolved;
                 }
-                while (true) {
-                    if (!state.getPendingConflicts().isEmpty()) {
-                        int conflictId = state.getPendingConflicts().getFirst().getConflictId();
-                        turnResolutionOrchestrator.resolveBattle(boardId, conflictId);
-                        state = turnResolutionOrchestrator.getState(boardId);
-                        continue;
+                computerPlayerService.playTurn(boardId);
+                synchronized (turnResolutionOrchestrator) {
+                    Board current = boardRepository.findById(boardId).orElse(null);
+                    if (current == null || current.isFinished()
+                            || current.getCurrentTurn() != turn) {
+                        return resolved;
                     }
-                    if (!state.getPendingEliminations().isEmpty()) {
-                        for (PendingEliminationDto pending :
-                                new ArrayList<>(state.getPendingEliminations())) {
-                            Long killerId = pending.getParticipants().size() == 1
-                                    ? pending.getParticipants().getFirst().getPlayerId()
-                                    : null;
-                            turnResolutionOrchestrator.resolveElimination(boardId,
-                                    pending.getVictimPlayerId(), killerId);
+                    TurnResolutionStateDto state;
+                    try {
+                        state = turnResolutionOrchestrator.startSession(boardId);
+                    } catch (RuntimeException e) {
+                        logger.info("Résolution automatique non démarrée (partie {}, tour {}) : {}",
+                                boardId, turn, e.getMessage());
+                        return resolved;
+                    }
+                    try {
+                        while (true) {
+                            if (!state.getPendingConflicts().isEmpty()) {
+                                int conflictId = state.getPendingConflicts().getFirst()
+                                        .getConflictId();
+                                turnResolutionOrchestrator.resolveBattle(boardId, conflictId);
+                                state = turnResolutionOrchestrator.getState(boardId);
+                                continue;
+                            }
+                            if (!state.getPendingEliminations().isEmpty()) {
+                                for (PendingEliminationDto pending :
+                                        new ArrayList<>(state.getPendingEliminations())) {
+                                    Long killerId = pending.getParticipants().size() == 1
+                                            ? pending.getParticipants().getFirst().getPlayerId()
+                                            : null;
+                                    turnResolutionOrchestrator.resolveElimination(boardId,
+                                            pending.getVictimPlayerId(), killerId);
+                                }
+                                state = turnResolutionOrchestrator.getState(boardId);
+                                continue;
+                            }
+                            if (state.getCurrentStep() < state.getMaxSteps()) {
+                                state = turnResolutionOrchestrator.advanceHop(boardId);
+                                continue;
+                            }
+                            break;
                         }
-                        state = turnResolutionOrchestrator.getState(boardId);
-                        continue;
+                        turnResolutionOrchestrator.finalizeTurn(boardId);
+                    } catch (RuntimeException e) {
+                        logger.warn("Résolution automatique interrompue (partie {}, tour {}) : {}",
+                                boardId, turn, e.getMessage(), e);
+                        turnResolutionOrchestrator.abort(boardId);
+                        return resolved;
                     }
-                    if (state.getCurrentStep() < state.getMaxSteps()) {
-                        state = turnResolutionOrchestrator.advanceHop(boardId);
-                        continue;
-                    }
-                    break;
                 }
-                turnResolutionOrchestrator.finalizeTurn(boardId);
+                resolvePendingCaptures(boardId);
+                resolved = true;
+                Board after = boardRepository.findById(boardId).orElse(null);
+                if (after == null || after.isFinished()) {
+                    return true;
+                }
+                List<Player> playersAfter = playerRepository.findByBoardId(boardId);
+                if (playersAfter.stream()
+                        .anyMatch(player -> !player.isComputer() && !player.isEliminated())) {
+                    return true;
+                }
+                if (playersAfter.stream().filter(player -> !player.isEliminated()).count() <= 1) {
+                    return true;
+                }
             }
-            resolvePendingCaptures(boardId);
-            return true;
         } finally {
             running.remove(boardId);
         }
