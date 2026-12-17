@@ -53,6 +53,10 @@ public class Player {
     private Long boardId;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "kind", nullable = false, length = 20)
+    private PlayerKind kind = PlayerKind.HUMAN;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "race")
     private PlayerRace race;
 
@@ -75,6 +79,9 @@ public class Player {
 
     @Column(name = "preparation_ready", nullable = false)
     private boolean preparationReady;
+
+    @Column(name = "turn_ready_turn")
+    private Integer turnReadyTurn;
 
     @Embedded
     private PlayerStats stats = new PlayerStats();
@@ -104,6 +111,14 @@ public class Player {
 
     public Player(String name) {
         this.name = name;
+    }
+
+    public boolean isComputer() {
+        return kind == PlayerKind.COMPUTER;
+    }
+
+    public boolean hasEndedTurn(int turn) {
+        return turnReadyTurn != null && turnReadyTurn == turn;
     }
 
     /** La capture du QG prime sur la mort du personnage : elle déclenche la conquête totale. */

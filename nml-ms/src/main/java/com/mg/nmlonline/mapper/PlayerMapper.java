@@ -39,6 +39,7 @@ public class PlayerMapper {
         dto.setId(player.getId());
         dto.setName(player.getName());
         dto.setRace(player.getRace() != null ? player.getRace().name() : null);
+        dto.setKind(player.getKind().name());
         dto.setEliminated(player.isEliminated());
         dto.setEliminationCause(player.getEliminationCause() != null
                 ? player.getEliminationCause().name() : null);
@@ -111,6 +112,7 @@ public class PlayerMapper {
         dto.setId(player.getId());
         dto.setName(player.getName());
         dto.setRace(player.getRace() != null ? player.getRace().name() : null);
+        dto.setKind(player.getKind().name());
         dto.setEliminated(player.isEliminated());
         dto.setEliminationCause(player.getEliminationCause() != null
                 ? player.getEliminationCause().name() : null);

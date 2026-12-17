@@ -53,7 +53,7 @@ class GameSetupServiceTest {
         Board board = boardService.saveBoard(emptyBoard(boardName), boardName);
         PlayerDto dto = gameSetupService.createTemplatePlayer(board.getId(),
                 new AdminTemplatePlayerRequestDto(prefix + UUID.randomUUID(), "ORKS",
-                        sectors, characterName));
+                        sectors, characterName, null));
         Player player = playerService.findById(dto.getId()).orElseThrow();
         return new Draft(board, dto, player);
     }

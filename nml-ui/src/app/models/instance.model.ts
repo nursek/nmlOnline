@@ -11,4 +11,5 @@ export interface GameInstance {
   role: InstanceRole | null;
   /** Joueur ou MJ dans cette partie, indépendamment du rôle plateforme. */
   participant: boolean;
+  autoResolve?: boolean;
 }

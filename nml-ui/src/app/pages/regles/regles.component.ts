@@ -101,6 +101,7 @@ export class ReglesComponent {
   readonly sommaire: readonly SectionRegle[] = [
     { id: 'but', label: 'But du jeu', icon: 'my_location' },
     { id: 'preparation', label: 'Préparation (tour 0)', icon: 'construction' },
+    { id: 'ordinateurs', label: 'Ordinateurs et tour automatique', icon: 'smart_toy' },
     { id: 'stats', label: 'Statistiques des unités', icon: 'insights' },
     { id: 'niveaux', label: 'Niveaux et évolution', icon: 'military_tech' },
     { id: 'classes', label: 'Classes', icon: 'badge' },

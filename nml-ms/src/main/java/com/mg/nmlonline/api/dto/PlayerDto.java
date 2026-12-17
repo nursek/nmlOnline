@@ -9,6 +9,7 @@ public class PlayerDto {
     private Long id;
     private String name;
     private String race;
+    private String kind;
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private Long userId;
     @JsonInclude(JsonInclude.Include.NON_NULL)

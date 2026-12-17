@@ -28,6 +28,7 @@ public class BoardMapper {
         board.setMapImageUrl(dto.getMapImageUrl());
         board.setSvgOverlayUrl(dto.getSvgOverlayUrl());
         board.setPresetKey(dto.getPresetKey());
+        board.setAutoResolve(dto.isAutoResolve());
 
         if (dto.getSectors() != null) {
             for (Map.Entry<Integer, SectorDto> entry : dto.getSectors().entrySet()) {
@@ -50,6 +51,7 @@ public class BoardMapper {
         dto.setMapImageUrl(board.getMapImageUrl());
         dto.setSvgOverlayUrl(board.getSvgOverlayUrl());
         dto.setPresetKey(board.getPresetKey());
+        dto.setAutoResolve(board.isAutoResolve());
 
         if (board.getAllSectors() != null) {
             Map<Integer, SectorDto> sectorsMap = board.getAllSectors().stream()
@@ -75,6 +77,7 @@ public class BoardMapper {
         dto.setMapImageUrl(board.getMapImageUrl());
         dto.setSvgOverlayUrl(board.getSvgOverlayUrl());
         dto.setPresetKey(board.getPresetKey());
+        dto.setAutoResolve(board.isAutoResolve());
 
         if (board.getAllSectors() != null) {
             Map<Integer, SectorDto> sectorsMap = board.getAllSectors().stream()

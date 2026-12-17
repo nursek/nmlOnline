@@ -1,6 +1,8 @@
 package com.mg.nmlonline.api.controller;
 
 import com.mg.nmlonline.api.dto.AdminPreparationStatusDto;
+import com.mg.nmlonline.api.dto.AdminPlayerKindRequestDto;
+import com.mg.nmlonline.api.dto.AdminAutoResolveRequestDto;
 import com.mg.nmlonline.api.dto.AdminStartingSectorsRequestDto;
 import com.mg.nmlonline.api.dto.AdminTemplatePlayerRequestDto;
 import com.mg.nmlonline.api.dto.PlayerDto;
@@ -41,6 +43,15 @@ public class AdminSetupController {
         return ResponseEntity.noContent().build();
     }
 
+    @PutMapping("/players/{id}/kind")
+    public ResponseEntity<Void> setPlayerKind(
+            @PathVariable Long id,
+            @Valid @RequestBody AdminPlayerKindRequestDto request,
+            HttpServletRequest httpRequest) {
+        gameSetupService.setPlayerKind(boardId(httpRequest), id, request.kind());
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/preparation-status")
     public List<AdminPreparationStatusDto> preparationStatus(HttpServletRequest httpRequest) {
         return gameSetupService.preparationStatus(boardId(httpRequest));
@@ -49,6 +60,13 @@ public class AdminSetupController {
     @PostMapping("/board/start")
     public ResponseEntity<Void> startGame(HttpServletRequest httpRequest) {
         gameSetupService.startGame(boardId(httpRequest));
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/board/auto-resolve")
+    public ResponseEntity<Void> setAutoResolve(@Valid @RequestBody AdminAutoResolveRequestDto request,
+                                               HttpServletRequest httpRequest) {
+        gameSetupService.setAutoResolve(boardId(httpRequest), request.autoResolve());
         return ResponseEntity.noContent().build();
     }
 

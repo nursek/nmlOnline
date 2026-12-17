@@ -10,6 +10,6 @@ public class BoardDto {
     private String mapImageUrl;
     private String svgOverlayUrl;
     private String presetKey;
+    private boolean autoResolve;
     private Map<Integer, SectorDto> sectors;
 }
-

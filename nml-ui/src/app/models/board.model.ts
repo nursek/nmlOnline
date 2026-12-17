@@ -6,5 +6,6 @@ export interface Board {
   mapImageUrl: string | null;
   svgOverlayUrl: string | null;
   presetKey?: string | null;
+  autoResolve?: boolean;
   sectors: { [key: number]: Sector };
 }

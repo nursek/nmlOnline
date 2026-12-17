@@ -162,6 +162,18 @@ public class UnitService {
                                                  List<String> equipmentNames, Long boardId) {
         requireTurnOpen(boardId);
         Player player = requirePlayerByUserIdForUpdate(userId, boardId);
+        return autoEquipRemaining(player, categoryNames, equipmentNames, boardId);
+    }
+
+    public AutoEquipResultDto autoEquipForPlayer(Long playerId, List<String> categoryNames,
+                                                 List<String> equipmentNames, Long boardId) {
+        requireTurnOpen(boardId);
+        Player player = requirePlayerByIdForUpdate(playerId, boardId);
+        return autoEquipRemaining(player, categoryNames, equipmentNames, boardId);
+    }
+
+    private AutoEquipResultDto autoEquipRemaining(Player player, List<String> categoryNames,
+                                                  List<String> equipmentNames, Long boardId) {
         Board board = boardService.getBoardById(player.getBoardId())
                 .orElseThrow(() -> new IllegalStateException("Aucun plateau disponible."));
         List<EquipmentCategory> categories = parseEquipmentCategories(categoryNames);
@@ -238,6 +250,18 @@ public class UnitService {
         requireTurnOpen(boardId);
         // Verrou joueur : sérialise avec setCrew (occupant vs ordre à pied) sur le même ordre P→V.
         Player player = requirePlayerByUserIdForUpdate(userId, boardId);
+        return placeFootOrder(player, entityIds, route, boardId);
+    }
+
+    public MovementOrder placeFootOrderForPlayer(Long playerId, List<Long> entityIds,
+                                                 List<Integer> route, Long boardId) {
+        requireTurnOpen(boardId);
+        Player player = requirePlayerByIdForUpdate(playerId, boardId);
+        return placeFootOrder(player, entityIds, route, boardId);
+    }
+
+    private MovementOrder placeFootOrder(Player player, List<Long> entityIds,
+                                         List<Integer> route, Long boardId) {
         Board board = boardService.getBoardById(player.getBoardId())
                 .orElseThrow(() -> new IllegalStateException("Aucun plateau disponible."));
         int turn = turnService.getCurrentTurn(boardId);
@@ -295,6 +319,19 @@ public class UnitService {
         }
         requireTurnOpen(boardId);
         Player player = requirePlayerByUserIdForUpdate(userId, boardId);
+        return buyUnits(player, items, boardId);
+    }
+
+    public List<Unit> buyUnitsForPlayer(Long playerId, List<BuyUnitRequestDto> items, Long boardId) {
+        if (items == null || items.isEmpty()) {
+            throw new IllegalArgumentException("Le panier d'unités est vide");
+        }
+        requireTurnOpen(boardId);
+        Player player = requirePlayerByIdForUpdate(playerId, boardId);
+        return buyUnits(player, items, boardId);
+    }
+
+    private List<Unit> buyUnits(Player player, List<BuyUnitRequestDto> items, Long boardId) {
         int turn = turnService.getCurrentTurn(boardId);
 
         record OrderLine(UnitType type, UnitClass unitClass, int quantity) {
@@ -359,6 +396,16 @@ public class UnitService {
         requireTurnOpen(boardId);
         // Verrou joueur d'abord : sérialise avec l'undo (joueur puis unité) et évite le double placement.
         Player player = requirePlayerByUserIdForUpdate(userId, boardId);
+        return placeUnit(player, unitId, boardId, sectorNumber);
+    }
+
+    public Unit placeUnitForPlayer(Long playerId, Long unitId, Long boardId, int sectorNumber) {
+        requireTurnOpen(boardId);
+        Player player = requirePlayerByIdForUpdate(playerId, boardId);
+        return placeUnit(player, unitId, boardId, sectorNumber);
+    }
+
+    private Unit placeUnit(Player player, Long unitId, Long boardId, int sectorNumber) {
         Unit unit = unitRepository.findById(unitId)
                 .orElseThrow(() -> new EntityNotFoundException("Unité introuvable avec l'ID " + unitId));
         if (!player.getId().equals(unit.getPlayerId())) {
@@ -489,6 +536,14 @@ public class UnitService {
         Player player = playerService.findByUserIdForUpdate(userId, boardId);
         if (player == null) {
             throw new EntityNotFoundException("Joueur introuvable pour l'utilisateur " + userId);
+        }
+        return player;
+    }
+
+    private Player requirePlayerByIdForUpdate(Long playerId, Long boardId) {
+        Player player = playerService.findByIdForUpdate(playerId);
+        if (player == null || !boardId.equals(player.getBoardId())) {
+            throw new EntityNotFoundException("Joueur introuvable : " + playerId);
         }
         return player;
     }

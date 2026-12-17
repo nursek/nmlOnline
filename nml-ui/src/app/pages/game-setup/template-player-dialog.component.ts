@@ -36,6 +36,14 @@ export interface TemplatePlayerData {
         </mat-select>
       </mat-form-field>
 
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Type de joueur</mat-label>
+        <mat-select [value]="kind()" (selectionChange)="kind.set($event.value)">
+          <mat-option value="HUMAN">Humain</mat-option>
+          <mat-option value="COMPUTER">Ordinateur</mat-option>
+        </mat-select>
+      </mat-form-field>
+
       @if (data.spots.length > 0) {
         <mat-form-field appearance="outline" class="full">
           <mat-label>Spot de départ</mat-label>
@@ -103,6 +111,7 @@ export class TemplatePlayerDialogComponent {
 
   readonly name = signal('');
   readonly race = signal('ORKS');
+  readonly kind = signal<'HUMAN' | 'COMPUTER'>('HUMAN');
   readonly spotIndex = signal<number | null>(this.firstAvailableSpot());
   readonly manualSectors = signal('');
   readonly characterName = signal('');
@@ -144,6 +153,7 @@ export class TemplatePlayerDialogComponent {
       race: this.race(),
       sectorNumbers: this.sectorNumbers(),
       characterName: this.characterName().trim() || undefined,
+      kind: this.kind(),
     };
     this.dialogRef.close(request);
   }

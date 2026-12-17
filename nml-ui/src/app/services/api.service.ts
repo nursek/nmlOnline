@@ -47,6 +47,7 @@ import {
   TemplatePlayerRequest,
   User,
   AdminPreparationStatus,
+  TurnStatus,
 } from '../models';
 import { environment } from '../../environments/environment';
 
@@ -154,6 +155,18 @@ export class ApiService {
 
   adminGetPreparationStatus(): Observable<AdminPreparationStatus[]> {
     return this.http.get<AdminPreparationStatus[]>(`${this.baseUrl}/admin/preparation-status`);
+  }
+
+  adminSetPlayerKind(playerId: number, kind: 'HUMAN' | 'COMPUTER'): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/admin/players/${playerId}/kind`, { kind });
+  }
+
+  adminSetAutoResolve(autoResolve: boolean): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/admin/board/auto-resolve`, { autoResolve });
+  }
+
+  endTurn(): Observable<TurnStatus> {
+    return this.http.post<TurnStatus>(`${this.baseUrl}/turn/end`, {});
   }
 
   placePreparationCharacter(sectorNumber: number): Observable<void> {

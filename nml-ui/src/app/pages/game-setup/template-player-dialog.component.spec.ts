@@ -78,6 +78,7 @@ describe('TemplatePlayerDialogComponent', () => {
       race: 'ORKS',
       sectorNumbers: [1, 4],
       characterName: undefined,
+      kind: 'HUMAN',
     });
   });
 

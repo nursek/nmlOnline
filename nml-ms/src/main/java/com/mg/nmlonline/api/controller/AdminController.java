@@ -22,6 +22,7 @@ import com.mg.nmlonline.domain.service.AdminService;
 import com.mg.nmlonline.domain.service.AllianceService;
 import com.mg.nmlonline.domain.service.BoardAssetStorageService;
 import com.mg.nmlonline.domain.service.BoardPresetService;
+import com.mg.nmlonline.domain.service.ComputerPlayerService;
 import com.mg.nmlonline.domain.service.ExchangeOfferService;
 import com.mg.nmlonline.domain.service.MovementAdminService;
 import com.mg.nmlonline.domain.service.PlayerService;
@@ -63,6 +64,7 @@ public class AdminController {
     private final ExchangeOfferService exchangeOfferService;
     private final AllianceService allianceService;
     private final TurnJournalService turnJournalService;
+    private final ComputerPlayerService computerPlayerService;
 
     public AdminController(AdminService adminService,
                            PlayerService playerService,
@@ -74,7 +76,8 @@ public class AdminController {
                            RankingService rankingService,
                            ExchangeOfferService exchangeOfferService,
                            AllianceService allianceService,
-                           TurnJournalService turnJournalService) {
+                           TurnJournalService turnJournalService,
+                           ComputerPlayerService computerPlayerService) {
         this.adminService = adminService;
         this.playerService = playerService;
         this.boardAssetStorageService = boardAssetStorageService;
@@ -86,6 +89,7 @@ public class AdminController {
         this.exchangeOfferService = exchangeOfferService;
         this.allianceService = allianceService;
         this.turnJournalService = turnJournalService;
+        this.computerPlayerService = computerPlayerService;
     }
 
     private Long boardId(HttpServletRequest request) {
@@ -270,6 +274,7 @@ public class AdminController {
         TurnResolutionStateDto state;
         // Moniteur pris ici, hors transaction : celui du service se relâche avant le commit et laisserait lire un état d'avant-étape.
         synchronized (turnResolutionOrchestrator) {
+            computerPlayerService.playTurn(boardId(request));
             state = turnResolutionOrchestrator.startSession(boardId(request));
         }
         logger.info("[ADMIN] Session pas-à-pas démarrée — tour à résoudre: {}", state.getTurnEnding());

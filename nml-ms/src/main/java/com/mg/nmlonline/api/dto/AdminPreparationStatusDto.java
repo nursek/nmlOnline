@@ -10,5 +10,6 @@ public record AdminPreparationStatusDto(
         int buildingsTotal,
         int unitsTotal,
         int unitsUnclassified,
-        boolean ready) {
+        boolean ready,
+        String kind) {
 }

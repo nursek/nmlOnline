@@ -15,8 +15,10 @@
         Importer / gérer les joueurs
       </a>
       @if (preparation()) {
-        @if (prepStatuses().length > 0) {
-          <span class="prep-summary">{{ readyCount() }}/{{ prepStatuses().length }} prêts</span>
+        @if (humanPrepStatuses().length > 0) {
+          <span class="prep-summary"
+            >{{ readyCount() }}/{{ humanPrepStatuses().length }} prêts</span
+          >
         }
         <button
           mat-flat-button
@@ -66,7 +68,12 @@
                 <div class="player-main">
                   <strong>{{ player.name }}</strong>
                   <span class="race">{{ player.race ?? '—' }}</span>
-                  @if (player.accountUsername) {
+                  @if (player.kind === 'COMPUTER') {
+                    <span class="account">
+                      <mat-icon>smart_toy</mat-icon>
+                      Ordinateur
+                    </span>
+                  } @else if (player.accountUsername) {
                     <span class="account">
                       <mat-icon>account_circle</mat-icon>
                       {{ player.accountUsername }}
@@ -77,25 +84,27 @@
                       Compte non relié
                     </span>
                   }
-                  @if (statusFor(player); as status) {
-                    <span class="prep-chip" [class.ok]="status.characterPlaced">
-                      Personnage {{ status.characterPlaced ? '✓' : '✗' }}
-                    </span>
-                    <span
-                      class="prep-chip"
-                      [class.ok]="status.buildingsPlaced === status.buildingsTotal"
-                    >
-                      Bâtiments {{ status.buildingsPlaced }}/{{ status.buildingsTotal }}
-                    </span>
-                    <span class="prep-chip" [class.ok]="status.unitsUnclassified === 0">
-                      Unités {{ status.unitsTotal - status.unitsUnclassified }}/{{
-                        status.unitsTotal
-                      }}
-                    </span>
-                    @if (status.ready) {
-                      <span class="badge badge--ready">Prêt</span>
-                    } @else {
-                      <span class="badge badge--warn">En préparation</span>
+                  @if (player.kind !== 'COMPUTER') {
+                    @if (statusFor(player); as status) {
+                      <span class="prep-chip" [class.ok]="status.characterPlaced">
+                        Personnage {{ status.characterPlaced ? '✓' : '✗' }}
+                      </span>
+                      <span
+                        class="prep-chip"
+                        [class.ok]="status.buildingsPlaced === status.buildingsTotal"
+                      >
+                        Bâtiments {{ status.buildingsPlaced }}/{{ status.buildingsTotal }}
+                      </span>
+                      <span class="prep-chip" [class.ok]="status.unitsUnclassified === 0">
+                        Unités {{ status.unitsTotal - status.unitsUnclassified }}/{{
+                          status.unitsTotal
+                        }}
+                      </span>
+                      @if (status.ready) {
+                        <span class="badge badge--ready">Prêt</span>
+                      } @else {
+                        <span class="badge badge--warn">En préparation</span>
+                      }
                     }
                   }
                 </div>
@@ -112,20 +121,31 @@
                       <mat-icon>map</mat-icon>
                       Secteurs
                     </button>
-                    <button mat-stroked-button color="warn" (click)="resetPreparation(player)">
-                      <mat-icon>restart_alt</mat-icon>
-                      Réinit. placement
-                    </button>
-                    @if (!player.userId) {
-                      <button mat-stroked-button (click)="linkAccount(player)">
-                        <mat-icon>link</mat-icon>
-                        Relier
+                    @if (player.kind === 'COMPUTER') {
+                      <button mat-stroked-button (click)="setPlayerKind(player, 'HUMAN')">
+                        <mat-icon>person</mat-icon>
+                        Humain
                       </button>
                     } @else {
-                      <button mat-stroked-button (click)="unlinkAccount(player)">
-                        <mat-icon>link_off</mat-icon>
-                        Délier
+                      <button mat-stroked-button color="warn" (click)="resetPreparation(player)">
+                        <mat-icon>restart_alt</mat-icon>
+                        Réinit. placement
                       </button>
+                      @if (!player.userId) {
+                        <button mat-stroked-button (click)="linkAccount(player)">
+                          <mat-icon>link</mat-icon>
+                          Relier
+                        </button>
+                        <button mat-stroked-button (click)="setPlayerKind(player, 'COMPUTER')">
+                          <mat-icon>smart_toy</mat-icon>
+                          Ordinateur
+                        </button>
+                      } @else {
+                        <button mat-stroked-button (click)="unlinkAccount(player)">
+                          <mat-icon>link_off</mat-icon>
+                          Délier
+                        </button>
+                      }
                     }
                   </div>
                 }
@@ -136,6 +156,25 @@
       </mat-card>
 
       <div class="side">
+        <mat-card class="panel">
+          <div class="panel-head">
+            <h2><mat-icon>autorenew</mat-icon> Résolution automatique</h2>
+          </div>
+          <div class="auto-resolve">
+            <mat-slide-toggle
+              [checked]="autoResolve()"
+              [disabled]="!preparation()"
+              (change)="toggleAutoResolve($event.checked)"
+            >
+              Sans MJ entre les tours
+            </mat-slide-toggle>
+            <p class="empty">
+              Les joueurs humains terminent leur tour, l'ordinateur joue ses joueurs puis la
+              résolution complète enchaîne vers le tour suivant.
+            </p>
+          </div>
+        </mat-card>
+
         <mat-card class="panel">
           <div class="panel-head">
             <h2><mat-icon>shield_person</mat-icon> Maîtres du jeu</h2>

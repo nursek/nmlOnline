@@ -53,6 +53,7 @@ Every `/api/**` request crosses these filters before reaching a controller. The 
 | `PreparationPhaseFilter` | During turn 0, rejects everything except setup, alliances, notes and admin |
 | `GameOverFilter` | After the game ends, rejects mutations outside `/api/admin/**` |
 | `EliminatedPlayerFilter` | Rejects mutations from an eliminated player |
+| `TurnEndedFilter` | In automatic-resolution games, rejects mutations from a human who already ended the current turn |
 | `MutationRateLimitFilter` | 120 mutations per minute per account |
 
 All of them match on the percent-decoded path (`RequestPaths.decoded`), the same form Spring
@@ -107,6 +108,10 @@ create board ──► turn 0 (preparation) ──► turn 1..n ──► finish
    are detected), movement hops, battles, captures, finalisation. While a resolution is open the
    board's `TurnLock` is held and player mutations — purchases, placements, orders and their
    cancellation, alliance changes, undo, harvest — are refused.
+   When `Board.autoResolve` is enabled, `TurnReadyService` + `AutoTurnService` run the same loop
+   without a game master once every living human has ended the turn: `ComputerPlayerService`
+   plays the computer players first (one transaction per player, same business services), then
+   the orchestrator resolves conflicts, eliminations and finalisation automatically.
 5. **Combat** — `Battle` (`domain/model/battle`) is a pure engine. Every random draw goes through
    an injected `RandomSource`, so tests script the dice and no test is probabilistic.
 6. **End** — `GameEndService.finishIfOver` records `finishedAt` and the winner when one player

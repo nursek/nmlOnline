@@ -42,8 +42,14 @@ public class PreparationService {
     }
 
     public void placeCharacter(Long userId, Long boardId, int sectorNumber) {
-        Player player = lockPlayer(userId, boardId);
-        Board board = requirePreparation(boardId);
+        placeCharacter(lockPlayer(userId, boardId), requirePreparation(boardId), sectorNumber);
+    }
+
+    public void placeCharacterForPlayer(Long playerId, Long boardId, int sectorNumber) {
+        placeCharacter(lockPlayerById(playerId, boardId), requirePreparation(boardId), sectorNumber);
+    }
+
+    private void placeCharacter(Player player, Board board, int sectorNumber) {
         GameCharacter character = gameCharacterService.getCharacter(player.getId())
                 .orElseThrow(() -> new IllegalStateException("Le joueur n'a pas de personnage"));
         if (character.getSector() != null) {
@@ -58,8 +64,15 @@ public class PreparationService {
     }
 
     public void placeBuilding(Long userId, Long boardId, Long buildingId, int sectorNumber) {
-        Player player = lockPlayer(userId, boardId);
-        Board board = requirePreparation(boardId);
+        placeBuilding(lockPlayer(userId, boardId), requirePreparation(boardId), buildingId, sectorNumber);
+    }
+
+    public void placeBuildingForPlayer(Long playerId, Long boardId, Long buildingId, int sectorNumber) {
+        placeBuilding(lockPlayerById(playerId, boardId), requirePreparation(boardId),
+                buildingId, sectorNumber);
+    }
+
+    private void placeBuilding(Player player, Board board, Long buildingId, int sectorNumber) {
         Building building = buildingRepository.findById(buildingId)
                 .orElseThrow(() -> new IllegalArgumentException("Bâtiment introuvable : " + buildingId));
         if (!player.getId().equals(building.getPlayerId())) {
@@ -80,11 +93,21 @@ public class PreparationService {
 
     public void distributeUnits(Long userId, Long boardId, int sectorNumber,
                                 int quantity, List<String> classNames) {
+        distributeUnits(lockPlayer(userId, boardId), requirePreparation(boardId),
+                sectorNumber, quantity, classNames);
+    }
+
+    public void distributeUnitsForPlayer(Long playerId, Long boardId, int sectorNumber,
+                                         int quantity, List<String> classNames) {
+        distributeUnits(lockPlayerById(playerId, boardId), requirePreparation(boardId),
+                sectorNumber, quantity, classNames);
+    }
+
+    private void distributeUnits(Player player, Board board, int sectorNumber,
+                                 int quantity, List<String> classNames) {
         if (quantity < 1) {
             throw new IllegalArgumentException("La quantité doit être au moins 1");
         }
-        Player player = lockPlayer(userId, boardId);
-        Board board = requirePreparation(boardId);
         Sector sector = ownedSector(board, player, sectorNumber);
         List<UnitClass> classes = parseClasses(classNames);
         List<Unit> reserve = unitRepository.findByPlayerIdAndSectorIsNull(player.getId()).stream()
@@ -282,6 +305,15 @@ public class PreparationService {
     private Player lockPlayer(Long userId, Long boardId) {
         return playerRepository.findByUserIdAndBoardIdForUpdate(userId, boardId)
                 .orElseThrow(() -> new IllegalArgumentException("Joueur introuvable"));
+    }
+
+    private Player lockPlayerById(Long playerId, Long boardId) {
+        Player player = playerRepository.findByIdForUpdate(playerId)
+                .orElseThrow(() -> new IllegalArgumentException("Joueur introuvable"));
+        if (!boardId.equals(player.getBoardId())) {
+            throw new IllegalArgumentException("Ce joueur n'appartient pas à la partie");
+        }
+        return player;
     }
 
     private Board requirePreparation(Long boardId) {

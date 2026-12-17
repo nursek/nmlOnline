@@ -61,6 +61,9 @@ public class Board {
     @Column(name = "winner_adjusted", nullable = false)
     private boolean winnerAdjusted = false;
 
+    @Column(name = "auto_resolve", nullable = false)
+    private boolean autoResolve = false;
+
     public boolean isFinished() {
         return finishedAt != null;
     }

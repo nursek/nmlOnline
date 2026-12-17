@@ -86,6 +86,9 @@ public class AdminService {
         if (player == null) {
             throw new IllegalArgumentException("Impossible de parser le JSON du joueur");
         }
+        if (player.isComputer() && password != null && !password.isBlank()) {
+            throw new IllegalArgumentException("Un joueur ordinateur ne peut pas avoir de compte relié");
+        }
 
         Player existing = playerService.findByName(boardId, player.getName());
         if (existing != null) {
@@ -176,6 +179,9 @@ public class AdminService {
         }
         if (player.getUserId() != null) {
             throw new IllegalStateException("Ce joueur a déjà un compte relié");
+        }
+        if (player.isComputer()) {
+            throw new IllegalStateException("Ce joueur est un ordinateur : aucun compte ne peut être relié");
         }
         User user = userRepository.findByUsername(username.trim());
         if (user == null) {
@@ -280,6 +286,7 @@ public class AdminService {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("name", player.getName());
         result.put("race", player.getRace() != null ? player.getRace().name() : null);
+        result.put("kind", player.getKind().name());
         result.put("money", player.getStats().getMoney());
 
         List<Map<String, Object>> resources = new ArrayList<>();

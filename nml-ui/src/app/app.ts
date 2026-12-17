@@ -40,6 +40,14 @@ import { ShopService } from './services/shop.service';
             désactivées.
           </span>
         </div>
+      } @else if (playerStatus.turnEnded()) {
+        <div class="readonly-banner" role="status">
+          <mat-icon>hourglass_top</mat-icon>
+          <span>
+            <strong>Tour terminé</strong> — en attente des autres joueurs ou de la résolution
+            automatique.
+          </span>
+        </div>
       }
       <main class="main-content" [class.readonly-mode]="playerStatus.locked()">
         <router-outlet></router-outlet>

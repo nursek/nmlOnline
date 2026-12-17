@@ -14,6 +14,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../services/api.service';
 import { AdminService } from '../../services/admin.service';
@@ -43,6 +44,7 @@ import { UserPickerDialogComponent, UserPickerData } from './user-picker-dialog.
     MatProgressSpinnerModule,
     MatDialogModule,
     MatSnackBarModule,
+    MatSlideToggleModule,
   ],
   templateUrl: './game-setup.component.html',
   styleUrls: ['./game-setup.component.scss'],
@@ -63,12 +65,18 @@ export class GameSetupComponent {
   readonly instance = this.instances.selected;
   readonly currentTurn = computed(() => this.instance()?.currentTurn ?? null);
   readonly preparation = computed(() => this.currentTurn() === 0);
+  readonly autoResolve = computed(() => this.board()?.autoResolve ?? false);
 
   readonly admins = signal<BoardAdminEntry[]>([]);
   readonly preset = signal<BoardPreset | null>(null);
   readonly starting = signal(false);
   readonly prepStatuses = signal<AdminPreparationStatus[]>([]);
-  readonly readyCount = computed(() => this.prepStatuses().filter((status) => status.ready).length);
+  readonly humanPrepStatuses = computed(() =>
+    this.prepStatuses().filter((status) => status.kind !== 'COMPUTER'),
+  );
+  readonly readyCount = computed(
+    () => this.humanPrepStatuses().filter((status) => status.ready).length,
+  );
 
   readonly spots = computed(() => this.preset()?.spots ?? []);
   readonly playerNames = computed(() => {
@@ -166,8 +174,10 @@ export class GameSetupComponent {
   }
 
   private startWarning(statuses: AdminPreparationStatus[]): string {
+    const humanStatuses = statuses.filter((status) => status.kind !== 'COMPUTER');
     if (statuses.length === 0) {
       const unplaced = this.players()
+        .filter((player) => player.kind !== 'COMPUTER')
         .map((player) => ({ name: player.name, count: this.unplacedCount(player) }))
         .filter((entry) => entry.count > 0);
       return unplaced.length === 0
@@ -181,17 +191,20 @@ export class GameSetupComponent {
             '. Les éléments non placés iront sur le premier secteur du joueur ' +
             'et les unités non classées deviendront LÉGER.';
     }
-    const ready = statuses.filter((status) => status.ready).length;
-    const notReady = statuses.filter((status) => !status.ready);
-    const fallback = this.fallbackLabel(statuses);
+    if (humanStatuses.length === 0) {
+      return ' Tous les joueurs ordinateurs seront préparés automatiquement.';
+    }
+    const ready = humanStatuses.filter((status) => status.ready).length;
+    const notReady = humanStatuses.filter((status) => !status.ready);
+    const fallback = this.fallbackLabel(humanStatuses);
     if (notReady.length === 0) {
       return (
-        ` Tous les joueurs sont prêts (${ready}/${statuses.length}).` +
+        ` Tous les joueurs humains sont prêts (${ready}/${humanStatuses.length}).` +
         (fallback ? ' ' + fallback : '')
       );
     }
     return (
-      ` Attention : ${ready}/${statuses.length} prêts. ` +
+      ` Attention : ${ready}/${humanStatuses.length} prêts. ` +
       notReady.map((status) => `${status.name} (${this.describeStatus(status)})`).join('; ') +
       (fallback ? ' ' + fallback : '.')
     );
@@ -345,6 +358,39 @@ export class GameSetupComponent {
     ) {
       this.admin.reloadPlayers();
       void this.loadPreparationStatuses();
+    }
+  }
+
+  async setPlayerKind(player: Player, kind: 'HUMAN' | 'COMPUTER'): Promise<void> {
+    if (player.id === null || !this.preparation()) return;
+    if (kind === 'COMPUTER') {
+      const confirmed = await this.confirm(
+        'Passer en ordinateur',
+        `${player.name} sera joué automatiquement par l'ordinateur. Aucun compte ne pourra être relié à ce joueur.`,
+        'Passer en ordinateur',
+      );
+      if (!confirmed) return;
+    }
+    if (
+      await this.run(
+        () => firstValueFrom(this.api.adminSetPlayerKind(player.id!, kind)),
+        kind === 'COMPUTER' ? 'Joueur passé en ordinateur' : 'Joueur repassé en humain',
+      )
+    ) {
+      this.admin.reloadPlayers();
+      void this.loadPreparationStatuses();
+    }
+  }
+
+  async toggleAutoResolve(enabled: boolean): Promise<void> {
+    if (!this.preparation()) return;
+    if (
+      await this.run(
+        () => firstValueFrom(this.api.adminSetAutoResolve(enabled)),
+        enabled ? 'Résolution automatique activée' : 'Résolution automatique désactivée',
+      )
+    ) {
+      this.activeBoard.reload();
     }
   }
 

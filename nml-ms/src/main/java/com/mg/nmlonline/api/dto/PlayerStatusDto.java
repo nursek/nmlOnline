@@ -12,5 +12,6 @@ public record PlayerStatusDto(
         String winnerName,
         boolean winnerPosthumous,
         boolean winnerAdjusted,
-        boolean winner) {
+        boolean winner,
+        boolean turnEnded) {
 }

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -24,6 +25,7 @@ import {
     MatInputModule,
     MatProgressSpinnerModule,
     MatIconModule,
+    MatCheckboxModule,
   ],
   template: `
     <h2 mat-dialog-title>Nouvelle partie</h2>
@@ -45,7 +47,7 @@ import {
               name="preset"
               [value]="preset.key"
               [checked]="presetKey() === preset.key"
-              (change)="presetKey.set(preset.key)"
+              (change)="selectPreset(preset.key)"
             />
             @if (preset.mapImageUrl; as image) {
               <img
@@ -62,6 +64,13 @@ import {
           </label>
         }
       </div>
+      <mat-checkbox
+        class="auto-resolve"
+        [checked]="autoResolve()"
+        (change)="autoResolve.set($event.checked)"
+      >
+        Résolution automatique (sans MJ entre les tours)
+      </mat-checkbox>
       <button mat-stroked-button type="button" (click)="importBoard()" [disabled]="creating()">
         <mat-icon>upload_file</mat-icon>
         Importer un board.json
@@ -156,6 +165,10 @@ import {
         color: var(--danger);
         font-size: 0.85rem;
       }
+      .auto-resolve {
+        display: block;
+        margin-bottom: 14px;
+      }
     `,
   ],
 })
@@ -167,6 +180,7 @@ export class CreateGameDialogComponent {
   readonly presets = signal<BoardPresetSummary[]>([]);
   readonly name = signal('');
   readonly presetKey = signal<string>('');
+  readonly autoResolve = signal(false);
   readonly creating = signal(false);
   readonly error = signal<string | null>(null);
 
@@ -189,6 +203,13 @@ export class CreateGameDialogComponent {
     }
   }
 
+  selectPreset(key: string): void {
+    this.presetKey.set(key);
+    if (key === 'arcs-1v1') {
+      this.autoResolve.set(true);
+    }
+  }
+
   async create(): Promise<void> {
     if (!this.canCreate()) return;
     this.creating.set(true);
@@ -200,6 +221,7 @@ export class CreateGameDialogComponent {
         id: 0,
         name: this.name().trim(),
         presetKey: preset.key,
+        autoResolve: this.autoResolve(),
       };
       this.dialogRef.close(await firstValueFrom(this.api.createBoard(board)));
     } catch (error) {

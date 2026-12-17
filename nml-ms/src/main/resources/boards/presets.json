@@ -25,5 +25,14 @@
       [9, 10],
       [11, 12]
     ]
+  },
+  {
+    "key": "arcs-1v1",
+    "name": "Carte 6 Joueurs (1v1)",
+    "board": "boards/carte-25.json",
+    "spots": [
+      [1, 2],
+      [7, 8]
+    ]
   }
 ]
