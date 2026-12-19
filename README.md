@@ -158,6 +158,7 @@ Open **http://localhost:4200** in your browser.
 | `APP_CORS_ALLOWED_ORIGINS` | *(empty)* | Comma-separated extra CORS origins |
 | `REGISTRATION_INVITE_CODE` | *(empty)* | Prod only: enables invitation-only registration. Empty means registrations closed. |
 | `APP_IMPORT_DEMO_DATA` | `false` in prod | Demo mode: game data is wiped and the demo boards reloaded at every boot |
+| `BOARDS_STORAGE_DIR` | `./target/board-assets` (default/dev), `/app/static/boards` (prod) | Directory for uploaded board assets |
 
 ---
 

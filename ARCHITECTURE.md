@@ -127,11 +127,12 @@ turn cache before commit and purge it on rollback.
 
 - Flyway owns the schema in `test` and `prod` (`db/migration/V<n>__*.sql`, never edited once
   applied); Hibernate only validates. The default and `dev` profiles use in-memory H2 with
-  `ddl-auto=update` for a zero-setup local start.
+  `ddl-auto=create` so each local start rebuilds a clean schema.
 - The `test` profile runs on a real PostgreSQL 14 started inside the JVM, so every integration test
   exercises the production engine and the production migrations.
 - `default_batch_fetch_size=50` bounds the query count when a board graph is walked.
-- Ids use `IDENTITY`, so Hibernate cannot batch inserts. This is a known ceiling for bulk imports.
+- Ids use sequences (`allocationSize=50`) so Hibernate batches inserts; only `AdminAuditLog`
+  remains on `IDENTITY` and is not batch-inserted.
 
 ## 6. Frontend layout (`nml-ui`)
 

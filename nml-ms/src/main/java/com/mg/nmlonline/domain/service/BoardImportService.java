@@ -166,7 +166,7 @@ public class BoardImportService {
             return eq;
         }
 
-        logger.warn("Équipement '{}' non trouvé en BDD (vérifier data.sql)", equipmentName);
+        logger.warn("Équipement '{}' non trouvé en BDD (vérifier equipments.csv)", equipmentName);
         return null;
     }
 
