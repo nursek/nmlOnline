@@ -15,7 +15,7 @@ public enum VehicleType {
                     PlayerRace.NECRONS, "Barge d'annihilation")),
 
     VTT_LEGER("VTT léger", 0, 50, 4000, 2, 10, 0, false, false, 5,
-            Map.of(PlayerRace.ORKS, "Rukkatrukk Squigbuggy",
+            Map.of(PlayerRace.ORKS, "Buggy Fourre-Squigs",
                     PlayerRace.NECRONS, "Mécanoptères")),
 
     VTT_BLINDE("VTT blindé", 100, 150, 6500, 2, 10, 0, true, false, 7,

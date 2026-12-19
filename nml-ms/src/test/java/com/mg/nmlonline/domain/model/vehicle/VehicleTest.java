@@ -82,7 +82,7 @@ class VehicleTest {
         @Test
         @DisplayName("Nom par race, repli sur le nom générique sans race")
         void shouldResolveRaceDisplayNames() {
-            assertEquals("Rukkatrukk Squigbuggy", VehicleType.VTT_LEGER.displayNameFor(PlayerRace.ORKS));
+            assertEquals("Buggy Fourre-Squigs", VehicleType.VTT_LEGER.displayNameFor(PlayerRace.ORKS));
             assertEquals("Mécanoptères", VehicleType.VTT_LEGER.displayNameFor(PlayerRace.NECRONS));
             assertEquals("VTT léger", VehicleType.VTT_LEGER.displayNameFor(null));
             assertEquals("VTT léger", VehicleType.VTT_LEGER.getDisplayName());

@@ -31,11 +31,13 @@ class EquipmentTranslationLoaderTest {
     @DisplayName("un fichier par race alimente displayNames, chaque libellé suivant le vrai nom technique")
     void shouldLoadTranslationsByRace() {
         Equipment gaussBlaster = equipmentRepository.findByName("Pistolet-mitrailleur").orElseThrow();
-        assertEquals("Shoota Dakka-Dakka", gaussBlaster.getDisplayNames().get(PlayerRace.ORKS));
+        assertEquals("Fling'", gaussBlaster.getDisplayNames().get(PlayerRace.ORKS));
         assertEquals("Éclateur gauss", gaussBlaster.getDisplayNames().get(PlayerRace.NECRONS));
+        assertEquals("Le Fling' crache une cargaison de bastos sans trop viser : c'est fait pour ça.",
+                gaussBlaster.getDisplayDescriptions().get(PlayerRace.ORKS));
         assertEquals("L'éclateur gauss arrache la matière atome par atome à chaque salve.",
                 gaussBlaster.getDisplayDescriptions().get(PlayerRace.NECRONS));
-        assertEquals(1, gaussBlaster.getDisplayDescriptions().size());
+        assertEquals(2, gaussBlaster.getDisplayDescriptions().size());
 
         Equipment nightmareShroud = equipmentRepository.findByName("Tenue légère en fibre chauffante").orElseThrow();
         assertEquals("Linceul de cauchemars", nightmareShroud.getDisplayNames().get(PlayerRace.NECRONS));
@@ -43,7 +45,7 @@ class EquipmentTranslationLoaderTest {
                 nightmareShroud.getDisplayDescriptions().get(PlayerRace.NECRONS));
 
         Equipment phylactery = equipmentRepository.findByName("Tenue ultra légère").orElseThrow();
-        assertEquals("Rokette dorsale", phylactery.getDisplayNames().get(PlayerRace.ORKS));
+        assertEquals("Fusée dorsale", phylactery.getDisplayNames().get(PlayerRace.ORKS));
         assertEquals("Spectres Canopteks", phylactery.getDisplayNames().get(PlayerRace.NECRONS));
 
         Equipment sempiternalWeave = equipmentRepository.findByName("Gilet pare-balles moyen").orElseThrow();
