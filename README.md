@@ -169,7 +169,7 @@ from the entities, or Flyway from the `.sql` files), and what gets seeded.
 | | *default* (none) | `dev` | `test` | `prod` |
 |---|---|---|---|---|
 | **Engine** | H2 in-memory | H2 in-memory | **PostgreSQL 14** (embedded) | **PostgreSQL 14** |
-| **Schema built by** | Hibernate `ddl-auto=update` | Hibernate `ddl-auto=update` | **Flyway (toutes)** | **Flyway (toutes)** |
+| **Schema built by** | Hibernate `ddl-auto=create` | Hibernate `ddl-auto=create` | **Flyway (toutes)** | **Flyway (toutes)** |
 | **Hibernate role** | writes | writes | **validates** | **validates** |
 | **Flyway** | disabled | disabled | enabled | enabled |
 | **Demo boards (7-player map + 6-player map)** | yes | yes | yes | no |
@@ -191,7 +191,7 @@ the whole `prod` profile to cover prod-only configuration.
 JWT_SECRET=... JWT_PEPPER=... ./mvnw spring-boot:run
 ```
 
-- Database: H2 in-memory, `ddl-auto=update`, wiped on every restart
+- Database: H2 in-memory, `ddl-auto=create`, wiped on every restart
 - Imports the demo board and the 7 demo players, and creates a login per player (password = username)
 - Refresh cookie is always `Secure` (works on `localhost`, a secure context)
 
