@@ -21,6 +21,7 @@ const STATUS: PlayerStatus = {
   winnerPosthumous: false,
   winnerAdjusted: false,
   winner: false,
+  turnEnded: false,
 };
 
 describe('PlayerStatusService (lecture seule)', () => {
@@ -116,5 +117,17 @@ describe('PlayerStatusService (lecture seule)', () => {
 
     expect(service.gameFinished()).toBe(true);
     expect(service.locked()).toBe(false);
+  });
+
+  it('verrouille les actions après la fin du tour', async () => {
+    const service = TestBed.inject(PlayerStatusService);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+
+    flushStatus(http, { turnEnded: true });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(service.turnEnded()).toBe(true);
+    expect(service.locked()).toBe(true);
   });
 });

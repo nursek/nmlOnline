@@ -63,6 +63,7 @@ describe('CreateGameDialogComponent', () => {
       afterClosed: () => of({ file: new File(['{}'], 'board.json', { type: 'application/json' }) }),
     });
     const page = component();
+    page.autoResolve.set(true);
 
     await page.importBoard();
 
@@ -71,6 +72,7 @@ describe('CreateGameDialogComponent', () => {
       undefined,
       undefined,
       undefined,
+      true,
     );
     expect(dialogRef.close).toHaveBeenCalledWith({ id: 8, name: 'Importée' });
   });

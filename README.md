@@ -158,6 +158,7 @@ Open **http://localhost:4200** in your browser.
 | `APP_CORS_ALLOWED_ORIGINS` | *(empty)* | Comma-separated extra CORS origins |
 | `REGISTRATION_INVITE_CODE` | *(empty)* | Prod only: enables invitation-only registration. Empty means registrations closed. |
 | `APP_IMPORT_DEMO_DATA` | `false` in prod | Demo mode: game data is wiped and the demo boards reloaded at every boot |
+| `BOARDS_STORAGE_DIR` | `./target/board-assets` (default/dev), `/app/static/boards` (prod) | Directory for uploaded board assets |
 
 ---
 
@@ -169,7 +170,7 @@ from the entities, or Flyway from the `.sql` files), and what gets seeded.
 | | *default* (none) | `dev` | `test` | `prod` |
 |---|---|---|---|---|
 | **Engine** | H2 in-memory | H2 in-memory | **PostgreSQL 14** (embedded) | **PostgreSQL 14** |
-| **Schema built by** | Hibernate `ddl-auto=update` | Hibernate `ddl-auto=update` | **Flyway (toutes)** | **Flyway (toutes)** |
+| **Schema built by** | Hibernate `ddl-auto=create` | Hibernate `ddl-auto=create` | **Flyway (toutes)** | **Flyway (toutes)** |
 | **Hibernate role** | writes | writes | **validates** | **validates** |
 | **Flyway** | disabled | disabled | enabled | enabled |
 | **Demo boards (7-player map + 6-player map)** | yes | yes | yes | no |
@@ -191,7 +192,7 @@ the whole `prod` profile to cover prod-only configuration.
 JWT_SECRET=... JWT_PEPPER=... ./mvnw spring-boot:run
 ```
 
-- Database: H2 in-memory, `ddl-auto=update`, wiped on every restart
+- Database: H2 in-memory, `ddl-auto=create`, wiped on every restart
 - Imports the demo board and the 7 demo players, and creates a login per player (password = username)
 - Refresh cookie is always `Secure` (works on `localhost`, a secure context)
 
@@ -519,6 +520,8 @@ Every endpoint below except `/api/login`, `/api/register`, `/api/auth/*` and `/a
 | GET | `/api/battle-reports` | Bearer | Combat reports of the authenticated player |
 | POST | `/api/players/actions/{id}/undo` | Bearer | Undo this action and all later ones (current turn, LIFO) |
 | POST | `/api/players/actions/undo-all` | Bearer | Undo all current-turn actions |
+| GET | `/api/turn/status` | Bearer+Scope | Current turn, automatic-resolution state and end-turn progress |
+| POST | `/api/turn/end` | Bearer+Scope | Mark the player's turn finished (triggers automatic resolution once all living humans are done) |
 | GET | `/api/instances` | Bearer | Parties of the account (id, turn, role, participant) |
 | GET | `/api/boards` | Bearer+Scope | Current board (map payload) |
 | GET | `/api/equipment?page=0&size=100` | Public | List equipment (paginated) |
@@ -528,6 +531,8 @@ Every endpoint below except `/api/login`, `/api/register`, `/api/auth/*` and `/a
 | POST | `/api/buildings/{id}/move` | Bearer+Owner | Move building to another sector |
 | GET | `/api/admin/players?page=0&size=20` | Admin | List all players (paginated) |
 | POST | `/api/admin/players/import` | Admin | Import player from JSON |
+| PUT | `/api/admin/players/{id}/kind` | Admin | Switch a player between human and computer during preparation |
+| PUT | `/api/admin/board/auto-resolve` | Admin | Enable or disable automatic turn resolution during preparation |
 | GET | `/api/game/podium` | Bearer+Scope | Final podium (champion, places, kills/assists) |
 | GET | `/api/game/gazette` | Bearer+Scope | Published gazette issues |
 | GET | `/api/game/gazette/{turn}` | Bearer+Scope | Published issue (404 for a draft) |
@@ -572,13 +577,37 @@ purchases, orders, movement, harvest, exchanges and normal unit deployment are r
 `PreparationPhaseFilter`. Players place their character, buildings and units themselves through
 the preparation endpoints; an element left unplaced at start falls back to the player's first
 sector, and remaining units are classified `LEGER` and join the HQ reserve. Accounts can only be
-linked, and starting sectors changed, while the board is still in preparation. Exchange offers
+linked, and starting sectors changed, while the board is still in preparation. A sector holding
+placed elements cannot be removed until placement is reset, changing starting sectors clears the
+player's ready flag, and a player may temporarily have no sector while adjusting but needs at
+least one to start. Exchange offers
 also stay closed until turn 2.
 
 Ready-to-use players are created by `POST /api/admin/players/template`; accounts are linked with
 `PUT /api/admin/players/{id}/account` (platform `ADMIN` only). Registration is invitation-only in
 production: set `REGISTRATION_INVITE_CODE`; when it is empty, `POST /api/register` is closed and
 the admin creates accounts through the player import.
+
+### Computer players and automatic turns
+
+A player can be created or switched to `COMPUTER` during preparation (template `kind`, or the
+player list in `/admin/partie`). Computer players have no account (`user_id` stays null); linking
+one is refused, and `startGame` only requires an account for human players. At game start the
+server prepares each computer player's character, buildings and starting units, then plays its
+turn before resolution: it buys available units and equipment, equips automatically, garrisons
+its sectors (more when threatened or holding the HQ), expands into neutral neighbours and
+attacks adjacent enemy sectors with spare units. Each computer turn is one transaction and is
+idempotent per turn; vehicles, snipers, alliances and exchanges are out of scope.
+
+In a game with automatic resolution (`Board.autoResolve`, checkbox when creating a game and
+toggle in `/admin/partie`), each human marks their turn finished from the top bar
+(`POST /api/turn/end`). Once all living humans are done, the server plays the computer players,
+then runs the whole resolution loop (hops, battles, eliminations, captures, finalize) and
+advances the turn under `TurnLock`; if no living human remains, computer-only turns keep
+resolving automatically until the game ends or a human can play again. The game master can still
+take over from the resolution page. `TurnEndedFilter` refuses player mutations after their turn
+is finished until the next turn. The `arcs-1v1` preset ("Carte 6 Joueurs (1v1)") uses the
+six-player map with two opposite starting spots and pre-checks automatic resolution.
 
 ### Combat logs
 

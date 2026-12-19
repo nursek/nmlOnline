@@ -41,6 +41,7 @@ export interface Player {
   id: number | null;
   name: string;
   race?: string | null;
+  kind?: 'HUMAN' | 'COMPUTER';
   userId?: number | null;
   accountUsername?: string | null;
   // Présent sur la vue publique (autres joueurs) : état privé absent.
@@ -71,4 +72,5 @@ export interface PlayerStatus {
   winnerPosthumous: boolean;
   winnerAdjusted: boolean;
   winner: boolean;
+  turnEnded: boolean;
 }

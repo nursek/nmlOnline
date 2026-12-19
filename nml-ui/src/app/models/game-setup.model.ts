@@ -43,6 +43,7 @@ export interface TemplatePlayerRequest {
   race: string;
   sectorNumbers: number[];
   characterName?: string;
+  kind?: 'HUMAN' | 'COMPUTER';
 }
 
 export interface AdminPreparationStatus {
@@ -56,4 +57,5 @@ export interface AdminPreparationStatus {
   unitsTotal: number;
   unitsUnclassified: number;
   ready: boolean;
+  kind?: 'HUMAN' | 'COMPUTER';
 }

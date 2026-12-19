@@ -11,6 +11,7 @@ import com.mg.nmlonline.domain.model.building.Headquarters;
 import com.mg.nmlonline.domain.model.building.WeaponCache;
 import com.mg.nmlonline.domain.model.equipment.Equipment;
 import com.mg.nmlonline.domain.model.player.Player;
+import com.mg.nmlonline.domain.model.player.PlayerKind;
 import com.mg.nmlonline.domain.model.player.PlayerRace;
 import com.mg.nmlonline.domain.model.resource.Resource;
 import com.mg.nmlonline.domain.model.sector.Sector;
@@ -76,6 +77,13 @@ public class PlayerImportService {
         player.setBoardId(boardId);
         player.getStats().setMoney(dto.money);
         player.initializeStartingMoney();
+        if (dto.kind != null && !dto.kind.isBlank()) {
+            try {
+                player.setKind(PlayerKind.valueOf(dto.kind.trim().toUpperCase(Locale.ROOT)));
+            } catch (IllegalArgumentException e) {
+                logger.warn("Type de joueur inconnu '{}' pour le joueur {}, ignoré", dto.kind, dto.name);
+            }
+        }
         if (dto.race != null && !dto.race.isBlank()) {
             try {
                 player.setRace(PlayerRace.valueOf(dto.race.trim().toUpperCase(Locale.ROOT)));
@@ -322,6 +330,7 @@ public class PlayerImportService {
     public static class PlayerDTO {
         public String name;
         public String race;
+        public String kind;
         public List<EquipmentDTO> equipments;
         public List<ResourceDTO> resources;
         public List<VehicleDTO> vehicles;

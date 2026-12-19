@@ -83,6 +83,12 @@ export class UnitEditDialogComponent {
     ),
   );
 
+  readonly experienceError = computed(() =>
+    Number.isFinite(this.experience()) && this.experience() >= 0
+      ? null
+      : "L'expérience doit être un nombre positif ou nul.",
+  );
+
   readonly canAddSecondClass = computed(() => {
     const unit = this.unit();
     if (!unit) return false;
@@ -150,7 +156,7 @@ export class UnitEditDialogComponent {
     const unit = this.unit();
     if (!unit || this.classes().length === 0) return;
     const experience = this.experience();
-    if (!Number.isFinite(experience) || experience < 0) return;
+    if (this.experienceError() !== null) return;
 
     const incompatible = this.incompatibleEquipment();
     if (incompatible.length > 0) {

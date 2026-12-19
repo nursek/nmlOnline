@@ -19,6 +19,7 @@ const ACTIVE: PlayerStatus = {
   winnerPosthumous: false,
   winnerAdjusted: false,
   winner: false,
+  turnEnded: false,
 };
 
 @Injectable({ providedIn: 'root' })
@@ -50,10 +51,11 @@ export class PlayerStatusService {
   readonly winnerName = computed(() => this.status().winnerName);
   readonly winnerPosthumous = computed(() => this.status().winnerPosthumous);
   readonly winnerAdjusted = computed(() => this.status().winnerAdjusted);
+  readonly turnEnded = computed(() => this.status().turnEnded && !this.auth.isAdmin());
   readonly locked = computed(
     () =>
       this.status().participant &&
-      (this.status().eliminated || this.status().gameFinished) &&
+      (this.status().eliminated || this.status().gameFinished || this.turnEnded()) &&
       !this.auth.isAdmin(),
   );
 

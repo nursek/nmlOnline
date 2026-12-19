@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { RegisterComponent } from './register.component';
 import { AuthService } from '../../services/auth.service';
 import { ApiService } from '../../services/api.service';
@@ -87,5 +87,19 @@ describe('RegisterComponent', () => {
     await page.onSubmit({ preventDefault: jest.fn() } as unknown as Event);
 
     expect(auth.register).not.toHaveBeenCalled();
+  });
+
+  it('signale un échec de vérification du mode et permet de réessayer', async () => {
+    api.getRegistrationMode.mockReturnValueOnce(throwError(() => new Error('offline')));
+    const page = component();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(page.mode()).toBeNull();
+    expect(page.modeError()).not.toBeNull();
+
+    page.retryMode();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(page.modeError()).toBeNull();
+    expect(page.mode()).toEqual({ enabled: true, inviteRequired: false });
   });
 });

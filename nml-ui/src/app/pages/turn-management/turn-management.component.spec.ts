@@ -111,12 +111,14 @@ describe('TurnManagementComponent — actions de résolution', () => {
     const page = component();
     page.onShowDetail({ sectorNumber: 5 } as never);
 
-    expect(page.eliminationsLabel({
-      eliminatedPlayers: [
-        { playerId: 3, playerName: 'trazyn', cause: 'MAIN_CHARACTER_KILLED' },
-        { playerId: 4, playerName: null, cause: 'HEADQUARTERS_CAPTURED' },
-      ],
-    } as never)).toContain('trazyn');
+    expect(
+      page.eliminationsLabel({
+        eliminatedPlayers: [
+          { playerId: 3, playerName: 'trazyn', cause: 'MAIN_CHARACTER_KILLED' },
+          { playerId: 4, playerName: null, cause: 'HEADQUARTERS_CAPTURED' },
+        ],
+      } as never),
+    ).toContain('trazyn');
   });
 
   it('télécharge le tour et une archive', async () => {
@@ -147,7 +149,9 @@ describe('TurnManagementComponent — actions de résolution', () => {
 
     await page.onResolvePendingCapture(pending, 2, 'nursek');
     expect(api.adminResolvePendingCapture).toHaveBeenCalledWith(7, 2);
-    expect(snack.open).toHaveBeenCalledWith('Secteur 5 attribué à nursek', 'OK', { duration: 4000 });
+    expect(snack.open).toHaveBeenCalledWith('Secteur 5 attribué à nursek', 'OK', {
+      duration: 4000,
+    });
 
     await page.onDismissPendingCapture(pending);
     expect(api.adminDismissPendingCapture).toHaveBeenCalledWith(7);
@@ -178,6 +182,8 @@ describe('TurnManagementComponent — actions de résolution', () => {
     expect(turnManagement.navigateToTurn).toHaveBeenCalledWith(4);
 
     page.onTargetTurnChange('abc');
+    expect(page.targetTurn()).toBeNull();
+    expect(page.targetTurnError()).not.toBeNull();
     page.onNavigateToTurn();
     expect(turnManagement.navigateToTurn).toHaveBeenCalledTimes(1);
   });

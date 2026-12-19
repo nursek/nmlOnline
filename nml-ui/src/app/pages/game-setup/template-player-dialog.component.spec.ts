@@ -61,9 +61,29 @@ describe('TemplatePlayerDialogComponent', () => {
     page.manualSectors.set('1, 4, x, 0');
 
     expect(page.sectorNumbers()).toEqual([1, 4]);
+    expect(page.sectorError()).toContain('Secteurs invalides : x, 0');
     expect(page.canCreate()).toBe(false);
     page.name.set('nursek');
+    expect(page.canCreate()).toBe(false);
+
+    page.manualSectors.set('1, 4');
     expect(page.canCreate()).toBe(true);
+  });
+
+  it('signale un nom vide et les doublons de secteurs', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: MatDialogRef, useValue: dialogRef },
+        { provide: MAT_DIALOG_DATA, useValue: { board, spots: [] } },
+      ],
+    });
+    const page = TestBed.runInInjectionContext(() => new TemplatePlayerDialogComponent());
+    page.manualSectors.set('1, 1');
+
+    expect(page.nameError()).toBe('Le nom du joueur est requis.');
+    expect(page.sectorError()).toContain('Secteur(s) en double : 1');
+    expect(page.canCreate()).toBe(false);
   });
 
   it('crée avec le nom nettoyé et un personnage optionnel', () => {
@@ -78,6 +98,7 @@ describe('TemplatePlayerDialogComponent', () => {
       race: 'ORKS',
       sectorNumbers: [1, 4],
       characterName: undefined,
+      kind: 'HUMAN',
     });
   });
 

@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
@@ -54,6 +55,7 @@ export class GroupMoveDialogComponent {
   readonly resourcesOverlay = signal(false);
   readonly allyPlayerIds = this.data.allyPlayerIds ?? new Set<number>();
   private readonly routePicker = viewChild(RoutePickerComponent);
+  private previousMaxHops: number | null = null;
   /** Entités décochées ; la sélection par défaut couvre tout ce qui est déplaçable. */
   private readonly deselectedIds = signal<ReadonlySet<number>>(new Set());
 
@@ -121,6 +123,18 @@ export class GroupMoveDialogComponent {
 
   constructor() {
     void this.movementState.loadOrders();
+    effect(() => {
+      const maxHops = this.maxHops();
+      const previous = this.previousMaxHops;
+      this.previousMaxHops = maxHops;
+      if (previous !== null && maxHops < previous && this.route().length > maxHops + 1) {
+        this.snackBar.open(
+          `Portée réduite à ${maxHops} secteur(s) : le chemin a été raccourci.`,
+          'Fermer',
+          { duration: 3500 },
+        );
+      }
+    });
   }
 
   isSelected(id: number): boolean {

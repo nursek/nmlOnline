@@ -35,7 +35,9 @@
                 @if ((st.equipment.vehicleBonus ?? 0) > 0) {
                   <span class="usp-bonus vehicle"
                     >+{{ st.equipment.vehicleBonus }} % VS
-                    {{ st.equipment.vehicleBonusTarget === 'AERIAL' ? 'aériens' : 'terrestres' }}</span
+                    {{
+                      st.equipment.vehicleBonusTarget === 'AERIAL' ? 'aériens' : 'terrestres'
+                    }}</span
                   >
                 }
                 @if ((st.equipment.aimMalusReduction ?? 0) > 0) {
@@ -70,7 +72,10 @@
           <div class="usp-row usp-na" [matTooltip]="ineligibleReason(st.equipment)">
             <div class="usp-info">
               <span class="usp-name">{{ equipmentLabel(st.equipment) }}</span>
-              <span class="usp-cat">x{{ st.available }} dispo</span>
+              <span class="usp-cat"
+                >x{{ st.available }} dispo ·
+                <span class="usp-reason">{{ ineligibleReason(st.equipment) }}</span></span
+              >
             </div>
             <button mat-mini-fab disabled>
               <mat-icon>block</mat-icon>

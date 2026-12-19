@@ -388,13 +388,25 @@
                 </button>
               </div>
             } @else if (
-              !isAdmin() && (deployableReserveUnits().length || undeployedVehicles().length)
+              !isAdmin() &&
+              (deployableReserveUnits().length ||
+                unclassifiedReserveUnits().length ||
+                undeployedVehicles().length)
             ) {
               <div class="detail-section">
                 <h3>
                   <mat-icon>inventory_2</mat-icon>
-                  Réserves ({{ deployableReserveUnits().length + undeployedVehicles().length }})
+                  Réserves ({{
+                    deployableReserveUnits().length +
+                      unclassifiedReserveUnits().length +
+                      undeployedVehicles().length
+                  }})
                 </h3>
+                @if (unclassifiedReserveUnits().length) {
+                  <p class="panel-hint">
+                    Les unités sans classe doivent être classées dans Mon joueur avant déploiement.
+                  </p>
+                }
                 <div class="reserve-list">
                   @for (unit of deployableReserveUnits(); track unit.id) {
                     <button
@@ -407,6 +419,17 @@
                     >
                       <mat-icon>groups</mat-icon>
                       {{ unit.type.name }} n°{{ unit.number }}
+                    </button>
+                  }
+                  @for (unit of unclassifiedReserveUnits(); track unit.id) {
+                    <button
+                      type="button"
+                      class="reserve-item"
+                      disabled
+                      title="Classez cette unité dans Mon joueur avant de la déployer"
+                    >
+                      <mat-icon>groups</mat-icon>
+                      {{ unit.type.name }} n°{{ unit.number }} — sans classe
                     </button>
                   }
                   @for (vehicle of undeployedVehicles(); track vehicle.id) {

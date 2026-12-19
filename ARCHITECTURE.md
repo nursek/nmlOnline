@@ -53,6 +53,7 @@ Every `/api/**` request crosses these filters before reaching a controller. The 
 | `PreparationPhaseFilter` | During turn 0, rejects everything except setup, alliances, notes and admin |
 | `GameOverFilter` | After the game ends, rejects mutations outside `/api/admin/**` |
 | `EliminatedPlayerFilter` | Rejects mutations from an eliminated player |
+| `TurnEndedFilter` | In automatic-resolution games, rejects mutations from a human who already ended the current turn |
 | `MutationRateLimitFilter` | 120 mutations per minute per account |
 
 All of them match on the percent-decoded path (`RequestPaths.decoded`), the same form Spring
@@ -107,6 +108,12 @@ create board ──► turn 0 (preparation) ──► turn 1..n ──► finish
    are detected), movement hops, battles, captures, finalisation. While a resolution is open the
    board's `TurnLock` is held and player mutations — purchases, placements, orders and their
    cancellation, alliance changes, undo, harvest — are refused.
+   When `Board.autoResolve` is enabled, `TurnReadyService` + `AutoTurnService` run the same loop
+   without a game master once every living human has ended the turn: `ComputerPlayerService`
+   plays the computer players first (one transaction per player, same business services), then
+   the orchestrator resolves conflicts, eliminations and finalisation automatically. With no
+   living human left, `AutoTurnService` keeps resolving computer-only turns until the game ends
+   (or until only one living player would remain).
 5. **Combat** — `Battle` (`domain/model/battle`) is a pure engine. Every random draw goes through
    an injected `RandomSource`, so tests script the dice and no test is probabilistic.
 6. **End** — `GameEndService.finishIfOver` records `finishedAt` and the winner when one player
@@ -120,11 +127,12 @@ turn cache before commit and purge it on rollback.
 
 - Flyway owns the schema in `test` and `prod` (`db/migration/V<n>__*.sql`, never edited once
   applied); Hibernate only validates. The default and `dev` profiles use in-memory H2 with
-  `ddl-auto=update` for a zero-setup local start.
+  `ddl-auto=create` so each local start rebuilds a clean schema.
 - The `test` profile runs on a real PostgreSQL 14 started inside the JVM, so every integration test
   exercises the production engine and the production migrations.
 - `default_batch_fetch_size=50` bounds the query count when a board graph is walked.
-- Ids use `IDENTITY`, so Hibernate cannot batch inserts. This is a known ceiling for bulk imports.
+- Ids use sequences (`allocationSize=50`) so Hibernate batches inserts; only `AdminAuditLog`
+  remains on `IDENTITY` and is not batch-inserted.
 
 ## 6. Frontend layout (`nml-ui`)
 

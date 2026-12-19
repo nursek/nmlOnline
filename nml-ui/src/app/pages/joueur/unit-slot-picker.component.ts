@@ -123,6 +123,10 @@ export class UnitSlotPickerComponent {
       if (updated) {
         this.snackBar.open(`${this.equipmentLabel(eq)} équipé`, 'OK', { duration: 2500 });
         this.dialogRef.close(true);
+      } else {
+        this.snackBar.open(this.playerService.error() ?? 'Équipement impossible', 'Fermer', {
+          duration: 5000,
+        });
       }
     } finally {
       this.busy.set(false);

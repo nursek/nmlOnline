@@ -19,7 +19,13 @@
           <p class="subtitle">Un compte, plusieurs parties</p>
         </div>
 
-        @if (mode() === null) {
+        @if (modeError(); as modeErrorMessage) {
+          <div class="error-alert" role="alert">
+            <mat-icon>error</mat-icon>
+            <span>{{ modeErrorMessage }}</span>
+          </div>
+          <button mat-stroked-button type="button" (click)="retryMode()">Réessayer</button>
+        } @else if (mode() === null) {
           <div class="closed">Vérification de l'accès aux inscriptions…</div>
         } @else if (!mode()!.enabled) {
           <div class="closed">
@@ -42,12 +48,13 @@
                 type="text"
                 autocomplete="username"
                 [value]="username()"
+                [attr.aria-invalid]="submitted() && usernameError() ? 'true' : null"
                 (input)="username.set($any($event.target).value)"
               />
-              @if (submitted() && usernameError(); as err) {
-                <mat-error>{{ err }}</mat-error>
-              }
             </mat-form-field>
+            @if (submitted() && usernameError(); as err) {
+              <p class="field-error" role="alert">{{ err }}</p>
+            }
 
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>Mot de passe</mat-label>
@@ -56,12 +63,13 @@
                 type="password"
                 autocomplete="new-password"
                 [value]="password()"
+                [attr.aria-invalid]="submitted() && passwordError() ? 'true' : null"
                 (input)="password.set($any($event.target).value)"
               />
-              @if (submitted() && passwordError(); as err) {
-                <mat-error>{{ err }}</mat-error>
-              }
             </mat-form-field>
+            @if (submitted() && passwordError(); as err) {
+              <p class="field-error" role="alert">{{ err }}</p>
+            }
 
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>Confirmer le mot de passe</mat-label>
@@ -70,12 +78,13 @@
                 type="password"
                 autocomplete="new-password"
                 [value]="confirmPassword()"
+                [attr.aria-invalid]="submitted() && confirmError() ? 'true' : null"
                 (input)="confirmPassword.set($any($event.target).value)"
               />
-              @if (submitted() && confirmError(); as err) {
-                <mat-error>{{ err }}</mat-error>
-              }
             </mat-form-field>
+            @if (submitted() && confirmError(); as err) {
+              <p class="field-error" role="alert">{{ err }}</p>
+            }
 
             @if (mode()!.inviteRequired) {
               <mat-form-field appearance="outline" class="full-width">
@@ -85,12 +94,13 @@
                   type="text"
                   autocomplete="off"
                   [value]="inviteCode()"
+                  [attr.aria-invalid]="submitted() && inviteError() ? 'true' : null"
                   (input)="inviteCode.set($any($event.target).value)"
                 />
-                @if (submitted() && inviteError(); as err) {
-                  <mat-error>{{ err }}</mat-error>
-                }
               </mat-form-field>
+              @if (submitted() && inviteError(); as err) {
+                <p class="field-error" role="alert">{{ err }}</p>
+              }
             }
 
             <button

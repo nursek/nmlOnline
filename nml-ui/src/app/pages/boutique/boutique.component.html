@@ -177,6 +177,11 @@
                   [disabled]="!canIncrementUnitCartLine(item)"
                   (click)="incrementUnitCartLine(item)"
                   [attr.aria-label]="'Augmenter la quantité de ' + item.unitType.name"
+                  [matTooltip]="
+                    canIncrementUnitCartLine(item)
+                      ? 'Augmenter la quantité'
+                      : 'Quota de recrutement atteint ce tour'
+                  "
                 >
                   <mat-icon>add</mat-icon>
                 </button>
@@ -787,7 +792,9 @@
                                 (click)="
                                   setUnitQuantity(entry, uc, unitQuantityToAdd(entry, uc) - 1)
                                 "
-                                [disabled]="unitQuantityToAdd(entry, uc) <= 1"
+                                [disabled]="
+                                  !entry.availableNow || unitQuantityToAdd(entry, uc) <= 1
+                                "
                                 [attr.aria-label]="'Réduire la quantité de ' + entry.name"
                               >
                                 <mat-icon>remove</mat-icon>
@@ -798,6 +805,7 @@
                                 min="1"
                                 [max]="unitQuantityLimit(entry, uc)"
                                 [value]="unitQuantityToAdd(entry, uc)"
+                                [disabled]="!entry.availableNow"
                                 (input)="onUnitQuantityInput(entry, uc, $event)"
                                 (blur)="normalizeUnitQuantity(entry, uc, $event)"
                                 [attr.aria-label]="'Quantité de ' + entry.name"
@@ -808,6 +816,7 @@
                                   setUnitQuantity(entry, uc, unitQuantityToAdd(entry, uc) + 1)
                                 "
                                 [disabled]="
+                                  !entry.availableNow ||
                                   unitQuantityToAdd(entry, uc) >= unitQuantityLimit(entry, uc)
                                 "
                                 [attr.aria-label]="'Augmenter la quantité de ' + entry.name"
@@ -876,7 +885,10 @@
                           </div>
 
                           <div class="tile-meta">
-                            <span class="stat-tag">Stock {{ resource.quantity }}</span>
+                            <span class="stat-tag"
+                              >Stock {{ resource.quantity }} · max {{ sellQtyMax(resource) }} par
+                              vente</span
+                            >
                             @if (isInSellCart(resource.id!)) {
                               <span class="cart-tag"
                                 >panier ×{{ getSellCartQuantity(resource.id!) }}</span
@@ -900,6 +912,11 @@
                                 [disabled]="getSellQty(resource) >= sellQtyMax(resource)"
                                 (click)="setSellQty(resource, getSellQty(resource) + 1)"
                                 [attr.aria-label]="'Augmenter la quantité de ' + resource.name"
+                                [matTooltip]="
+                                  getSellQty(resource) >= sellQtyMax(resource)
+                                    ? 'Plafond de vente atteint'
+                                    : 'Augmenter la quantité'
+                                "
                               >
                                 <mat-icon>add</mat-icon>
                               </button>
@@ -908,8 +925,13 @@
                               mat-raised-button
                               color="accent"
                               class="tile-add-btn"
+                              [disabled]="!canAddSellCart(resource)"
                               [matTooltip]="
-                                'Ajouter ' + getSellQty(resource) + ' unité(s) au panier de vente'
+                                canAddSellCart(resource)
+                                  ? 'Ajouter ' +
+                                    getSellQty(resource) +
+                                    ' unité(s) au panier de vente'
+                                  : 'Plafond de vente atteint pour cette ressource'
                               "
                               (click)="addToSellCart(resource)"
                             >

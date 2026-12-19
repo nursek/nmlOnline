@@ -66,7 +66,13 @@ import {
           </button>
         </header>
 
-        @if (!notifications.items().length) {
+        @if (notifications.error(); as error) {
+          <div class="panel-empty" role="alert">
+            <mat-icon>error_outline</mat-icon>
+            <p>{{ error }}</p>
+            <button mat-button type="button" (click)="notifications.reload()">Réessayer</button>
+          </div>
+        } @else if (!notifications.items().length) {
           <div class="panel-empty">
             <mat-icon>notifications_none</mat-icon>
             <p>Aucune notification pour cette partie.</p>

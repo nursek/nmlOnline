@@ -86,6 +86,9 @@ public class AdminService {
         if (player == null) {
             throw new IllegalArgumentException("Impossible de parser le JSON du joueur");
         }
+        if (player.isComputer() && password != null && !password.isBlank()) {
+            throw new IllegalArgumentException("Un joueur ordinateur ne peut pas avoir de compte relié");
+        }
 
         Player existing = playerService.findByName(boardId, player.getName());
         if (existing != null) {
@@ -176,6 +179,9 @@ public class AdminService {
         }
         if (player.getUserId() != null) {
             throw new IllegalStateException("Ce joueur a déjà un compte relié");
+        }
+        if (player.isComputer()) {
+            throw new IllegalStateException("Ce joueur est un ordinateur : aucun compte ne peut être relié");
         }
         User user = userRepository.findByUsername(username.trim());
         if (user == null) {
@@ -280,6 +286,7 @@ public class AdminService {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("name", player.getName());
         result.put("race", player.getRace() != null ? player.getRace().name() : null);
+        result.put("kind", player.getKind().name());
         result.put("money", player.getStats().getMoney());
 
         List<Map<String, Object>> resources = new ArrayList<>();
@@ -415,13 +422,16 @@ public class AdminService {
     /** Import board.json. Les URLs fournies override celles du JSON ; un nom explicite déjà pris est refusé. */
     @Transactional
     public Board importBoard(String jsonContent, String mapImageUrl, String svgOverlayUrl,
-                             String requestedName) throws IOException {
+                             String requestedName, Boolean autoResolve) throws IOException {
         Board board = boardImportService.importBoardFromJson(jsonContent);
         if (mapImageUrl != null && !mapImageUrl.isBlank()) {
             board.setMapImageUrl(mapImageUrl);
         }
         if (svgOverlayUrl != null && !svgOverlayUrl.isBlank()) {
             board.setSvgOverlayUrl(svgOverlayUrl);
+        }
+        if (autoResolve != null) {
+            board.setAutoResolve(autoResolve);
         }
         String boardName = requestedName != null && !requestedName.isBlank()
                 ? requestedName.trim()
@@ -441,8 +451,9 @@ public class AdminService {
     /** Idem : boardMapper parcourt sectorsList et ses sous-collections (LAZY). */
     @Transactional
     public BoardDto importBoardDto(String jsonContent, String mapImageUrl, String svgOverlayUrl,
-                                   String requestedName) throws IOException {
-        Board board = importBoard(jsonContent, mapImageUrl, svgOverlayUrl, requestedName);
+                                   String requestedName, Boolean autoResolve) throws IOException {
+        Board board = importBoard(jsonContent, mapImageUrl, svgOverlayUrl, requestedName,
+                autoResolve);
         return boardMapper.toDto(board);
     }
 }

@@ -14,14 +14,20 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatListModule } from '@angular/material/list';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { map } from 'rxjs/operators';
+import { firstValueFrom } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../services/auth.service';
 import { InstanceService } from '../../services/instance.service';
 import { DevScenarioService } from '../../services/dev-scenario.service';
 import { PlayerStatusService } from '../../services/player-status.service';
+import { TurnStateService } from '../../services/turn-state.service';
+import { httpErrorMessage } from '../../core/http-error.interceptor';
 import { SigilComponent } from '../../shared/sigil/sigil.component';
+import { ConfirmDialogComponent } from '../../shared/confirm-dialog/confirm-dialog.component';
 import { ThemeToggleComponent } from '../../shared/theme-toggle/theme-toggle.component';
 import { NotificationBellComponent } from './notification-bell.component';
 
@@ -71,6 +77,8 @@ const ADMIN_MENU_ITEMS: NavLink[] = [
     SigilComponent,
     ThemeToggleComponent,
     NotificationBellComponent,
+    MatDialogModule,
+    MatSnackBarModule,
   ],
   template: `
     @if (isAuthenticated()) {
@@ -115,6 +123,26 @@ const ADMIN_MENU_ITEMS: NavLink[] = [
           <div class="spacer"></div>
 
           <div class="user-section">
+            @if (canEndTurn()) {
+              <button
+                mat-stroked-button
+                class="end-turn-btn"
+                [disabled]="
+                  turnState.endingTurn() || turnStatus()?.turnEnded || turnStatus()?.resolving
+                "
+                (click)="endTurn()"
+                [attr.aria-label]="endTurnLabel()"
+              >
+                <mat-icon>{{
+                  turnState.endingTurn() || turnStatus()?.resolving
+                    ? 'hourglass_top'
+                    : turnStatus()?.turnEnded
+                      ? 'hourglass_bottom'
+                      : 'flag'
+                }}</mat-icon>
+                <span class="end-turn-label">{{ endTurnLabel() }}</span>
+              </button>
+            }
             <app-notification-bell />
             <app-theme-toggle />
 
@@ -305,6 +333,12 @@ const ADMIN_MENU_ITEMS: NavLink[] = [
         gap: 12px;
       }
 
+      .end-turn-btn {
+        --mdc-outlined-button-container-height: 34px;
+        font-size: 0.75rem;
+        padding: 0 10px;
+      }
+
       .user-chip {
         background: var(--accent-tint);
         color: var(--accent-ink);
@@ -416,6 +450,10 @@ const ADMIN_MENU_ITEMS: NavLink[] = [
           display: none;
         }
 
+        .end-turn-label {
+          display: none;
+        }
+
         .user-chip {
           padding: 0 8px;
         }
@@ -435,6 +473,9 @@ export class NavbarComponent {
   private readonly router = inject(Router);
   private readonly devScenarios = inject(DevScenarioService);
   private readonly playerStatus = inject(PlayerStatusService);
+  private readonly turnState = inject(TurnStateService);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
   private readonly breakpointObserver = inject(BreakpointObserver);
   private readonly document = inject(DOCUMENT);
 
@@ -453,6 +494,24 @@ export class NavbarComponent {
   );
 
   readonly drawerOpen = signal(false);
+  readonly turnStatus = this.turnState.status;
+  readonly canEndTurn = computed(() => {
+    const status = this.turnStatus();
+    return (
+      !!status &&
+      status.autoResolve &&
+      !status.gameFinished &&
+      status.currentTurn >= 1 &&
+      this.instance.selectedRole() === 'PLAYER' &&
+      !this.playerStatus.eliminated()
+    );
+  });
+  readonly endTurnLabel = computed(() => {
+    if (this.turnState.endingTurn() || this.turnStatus()?.resolving) return 'Résolution…';
+    const status = this.turnStatus();
+    if (status?.turnEnded) return `En attente ${status.humansEnded}/${status.humansAlive}`;
+    return 'Terminer le tour';
+  });
 
   readonly menuItems = computed<NavLink[]>(() => {
     const base = !this.canAdmin()
@@ -481,6 +540,40 @@ export class NavbarComponent {
 
   toggleDrawer(): void {
     this.drawerOpen.update((v) => !v);
+  }
+
+  async endTurn(): Promise<void> {
+    const status = this.turnStatus();
+    if (!status || this.turnState.endingTurn()) return;
+    const confirmed = await firstValueFrom(
+      this.dialog
+        .open(ConfirmDialogComponent, {
+          data: {
+            title: 'Terminer le tour',
+            message:
+              'Votre tour est terminé : vos achats et ordres ne seront plus modifiables. ' +
+              'Quand tous les joueurs humains auront terminé, le tour sera résolu automatiquement.',
+            confirmLabel: 'Terminer le tour',
+            cancelLabel: 'Annuler',
+          },
+        })
+        .afterClosed(),
+    );
+    if (!confirmed) return;
+    const previousTurn = status.currentTurn;
+    try {
+      const updated = await this.turnState.endTurn();
+      if (updated.currentTurn !== previousTurn || updated.gameFinished) {
+        window.location.reload();
+        return;
+      }
+      this.playerStatus.reload();
+    } catch (error) {
+      this.snackBar.open(httpErrorMessage(error, 'Impossible de terminer le tour'), 'Fermer', {
+        duration: 6000,
+        panelClass: 'error-snackbar',
+      });
+    }
   }
 
   logout(): void {

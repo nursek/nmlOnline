@@ -42,12 +42,13 @@
               type="text"
               autocomplete="username"
               [value]="username()"
+              [attr.aria-invalid]="submitted() && usernameError() ? 'true' : null"
               (input)="username.set($any($event.target).value)"
             />
-            @if (submitted() && usernameError(); as err) {
-              <mat-error>{{ err }}</mat-error>
-            }
           </mat-form-field>
+          @if (submitted() && usernameError(); as err) {
+            <p class="field-error" role="alert">{{ err }}</p>
+          }
 
           <mat-form-field appearance="outline" class="full-width">
             <mat-label>Mot de passe</mat-label>
@@ -56,12 +57,13 @@
               type="password"
               autocomplete="current-password"
               [value]="password()"
+              [attr.aria-invalid]="submitted() && passwordError() ? 'true' : null"
               (input)="password.set($any($event.target).value)"
             />
-            @if (submitted() && passwordError(); as err) {
-              <mat-error>{{ err }}</mat-error>
-            }
           </mat-form-field>
+          @if (submitted() && passwordError(); as err) {
+            <p class="field-error" role="alert">{{ err }}</p>
+          }
 
           <mat-checkbox
             color="primary"

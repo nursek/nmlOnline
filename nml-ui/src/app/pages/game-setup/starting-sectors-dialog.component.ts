@@ -22,7 +22,8 @@ export interface StartingSectorsData {
     <h2 mat-dialog-title>Secteurs de départ — {{ data.playerName }}</h2>
     <mat-dialog-content>
       <p class="hint">
-        Choisissez 1 à 3 secteurs libres. Les spots du preset sont des groupes conseillés.
+        Choisissez 1 à 3 secteurs libres (0 libère les secteurs, mais il en faut au moins 1 pour
+        démarrer). Les spots du preset sont des groupes conseillés.
       </p>
 
       @if (data.spots.length > 0) {
@@ -35,6 +36,9 @@ export interface StartingSectorsData {
               (click)="selectSpot(spot)"
             >
               Spot {{ $index + 1 }} — {{ spot.join(', ') }}
+              @if (spotBlocked(spot)) {
+                (occupé{{ spotOwnerLabel(spot) }})
+              }
             </button>
           }
         </div>
@@ -42,8 +46,12 @@ export interface StartingSectorsData {
 
       <div class="selected">
         <strong>{{ selected().size }} secteur(s)</strong>
-        @if (selected().size > 3) {
-          <span class="error">Maximum 3.</span>
+        @if (tooMany()) {
+          <span class="error" role="alert"
+            >Maximum 3 secteurs de départ. Décochez-en un pour enregistrer.</span
+          >
+        } @else if (selected().size === 0) {
+          <span class="error" role="alert">Aucun secteur : la partie ne pourra pas démarrer.</span>
         }
       </div>
 
@@ -64,7 +72,7 @@ export interface StartingSectorsData {
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button (click)="cancel()">Annuler</button>
-      <button mat-flat-button color="primary" (click)="save()" [disabled]="selected().size > 3">
+      <button mat-flat-button color="primary" (click)="save()" [disabled]="tooMany()">
         Enregistrer
       </button>
     </mat-dialog-actions>
@@ -112,6 +120,7 @@ export class StartingSectorsDialogComponent {
   private readonly dialogRef = inject(MatDialogRef<StartingSectorsDialogComponent>);
 
   readonly selected = signal(new Set(this.data.current));
+  readonly tooMany = computed(() => this.selected().size > 3);
 
   readonly sectors = computed(() =>
     Object.values(this.data.board.sectors)
@@ -136,6 +145,18 @@ export class StartingSectorsDialogComponent {
     });
   }
 
+  spotOwnerLabel(spot: number[]): string {
+    const owners = [
+      ...new Set(
+        spot
+          .map((number) => this.data.board.sectors[number]?.ownerId)
+          .filter((ownerId): ownerId is number => ownerId != null && ownerId !== this.data.playerId)
+          .map((ownerId) => this.data.playerNames[ownerId] ?? `#${ownerId}`),
+      ),
+    ];
+    return owners.length ? ` : ${owners.join(', ')}` : '';
+  }
+
   selectSpot(spot: number[]): void {
     if (this.spotBlocked(spot)) return;
     this.selected.set(new Set(spot));
@@ -144,7 +165,6 @@ export class StartingSectorsDialogComponent {
   toggle(number: number, checked: boolean): void {
     const next = new Set(this.selected());
     if (checked) {
-      if (next.size >= 3) return;
       next.add(number);
     } else {
       next.delete(number);
@@ -153,6 +173,7 @@ export class StartingSectorsDialogComponent {
   }
 
   save(): void {
+    if (this.tooMany()) return;
     this.dialogRef.close(Array.from(this.selected()));
   }
 

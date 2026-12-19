@@ -73,7 +73,9 @@ export class TurnManagementComponent {
 
   readonly pendingCaptures = signal<PendingCapture[]>([]);
   readonly targetTurn = signal<number | null>(null);
+  readonly targetTurnError = signal<string | null>(null);
   readonly archiveTurn = signal<number | null>(null);
+  readonly archiveTurnError = signal<string | null>(null);
   readonly archiveLoading = signal(false);
   private archiveTurnTouched = false;
 
@@ -114,6 +116,40 @@ export class TurnManagementComponent {
   readonly canNavigate = computed(() => {
     const t = this.targetTurn();
     return t !== null && t >= 1 && !this.active() && !this.busy() && !this.navigating();
+  });
+
+  readonly navigateHint = computed(() => {
+    if (this.active()) return 'Terminez ou abandonnez la session avant de naviguer';
+    if (this.targetTurn() === null || (this.targetTurn() ?? 0) < 1) {
+      return 'Saisissez un numéro de tour entier supérieur ou égal à 1';
+    }
+    if (this.busy() || this.navigating()) return 'Navigation en cours';
+    return 'Fixe le compteur du tour sans résoudre les mouvements (dev)';
+  });
+
+  readonly advanceHint = computed(() => {
+    if (this.busy()) return 'Action en cours';
+    if (!this.state()?.canAdvance) {
+      if (this.state()?.pendingConflicts?.length) {
+        return 'Résolvez les conflits en attente avant de passer au hop suivant';
+      }
+      return 'Tous les hops sont déjà terminés';
+    }
+    return 'Avance les unités d’un secteur et détecte les nouveaux conflits';
+  });
+
+  readonly finalizeHint = computed(() => {
+    if (this.busy()) return 'Action en cours';
+    if (!this.state()?.canFinalize) {
+      if (this.state()?.pendingConflicts?.length) {
+        return 'Résolvez les conflits en attente avant de finaliser';
+      }
+      if (this.state()?.pendingEliminations?.length) {
+        return 'Attribuez les éliminations en attente avant de finaliser';
+      }
+      return 'Terminez tous les hops avant de finaliser';
+    }
+    return 'Marque les ordres résolus et incrémente le tour';
   });
 
   constructor() {
@@ -229,9 +265,16 @@ export class TurnManagementComponent {
   }
 
   onArchiveTurnChange(value: string): void {
-    const parsed = Number.parseInt(value, 10);
     this.archiveTurnTouched = true;
-    this.archiveTurn.set(Number.isNaN(parsed) ? null : parsed);
+    const trimmed = value.trim();
+    const parsed = /^\d+$/.test(trimmed) ? Number(trimmed) : NaN;
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      this.archiveTurn.set(null);
+      this.archiveTurnError.set('Entrez un numéro de tour entier supérieur ou égal à 1.');
+      return;
+    }
+    this.archiveTurnError.set(null);
+    this.archiveTurn.set(parsed);
   }
 
   async onDownloadArchive(format: ExportFormat): Promise<void> {
@@ -305,8 +348,15 @@ export class TurnManagementComponent {
   }
 
   onTargetTurnChange(value: string): void {
-    const parsed = Number.parseInt(value, 10);
-    this.targetTurn.set(Number.isNaN(parsed) ? null : parsed);
+    const trimmed = value.trim();
+    const parsed = /^\d+$/.test(trimmed) ? Number(trimmed) : NaN;
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      this.targetTurn.set(null);
+      this.targetTurnError.set('Entrez un numéro de tour entier supérieur ou égal à 1.');
+      return;
+    }
+    this.targetTurnError.set(null);
+    this.targetTurn.set(parsed);
   }
 
   onNavigateToTurn(): void {

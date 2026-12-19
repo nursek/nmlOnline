@@ -173,6 +173,12 @@
   margin-bottom: 16px;
 }
 
+.field-error {
+  margin: -8px 0 12px;
+  color: var(--danger);
+  font-size: 0.78rem;
+}
+
 mat-checkbox {
   margin-bottom: 22px;
   display: block;

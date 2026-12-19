@@ -208,6 +208,10 @@ export class UnitDetailDialogComponent {
       const updated = await this.playerService.removeUnitEquipment(this.unit().id, eq.name);
       if (updated) {
         this.snackBar.open(`${this.equipmentLabel(eq)} retiré`, 'OK', { duration: 2500 });
+      } else {
+        this.snackBar.open(this.playerService.error() ?? 'Retrait impossible', 'Fermer', {
+          duration: 5000,
+        });
       }
     } finally {
       this.busy.set(false);
@@ -244,7 +248,14 @@ export class UnitDetailDialogComponent {
     if (this.busy()) return;
     this.busy.set(true);
     try {
-      await this.sniperState.cancelOrder(orderId);
+      const ok = await this.sniperState.cancelOrder(orderId);
+      if (ok) {
+        this.snackBar.open('Ordre sniper annulé', 'OK', { duration: 2500 });
+      } else {
+        this.snackBar.open(this.sniperState.error() ?? 'Annulation impossible', 'Fermer', {
+          duration: 5000,
+        });
+      }
     } finally {
       this.busy.set(false);
     }

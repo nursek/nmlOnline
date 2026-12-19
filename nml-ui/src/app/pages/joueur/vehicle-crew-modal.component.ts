@@ -63,6 +63,9 @@ export interface VehicleCrewDialogResult {
       @if (passengers().length === 0) {
         <p class="empty">Aucune unité disponible dans ce secteur.</p>
       } @else {
+        @if (seatsLeft() === 0) {
+          <p class="hint">Complet : désélectionnez un passager pour en ajouter un autre.</p>
+        }
         <div class="passengers">
           @for (candidate of passengers(); track candidate.id) {
             <mat-checkbox

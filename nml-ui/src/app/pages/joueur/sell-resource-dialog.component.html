@@ -6,7 +6,8 @@
 
   <mat-dialog-content>
     <div class="srd-stock">
-      Stock disponible : <strong>{{ data.resource.quantity }}</strong>
+      Stock disponible : <strong>{{ data.resource.quantity }}</strong> · maximum
+      {{ maxQuantity() }} par vente
     </div>
 
     <div class="srd-qty">

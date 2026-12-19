@@ -91,6 +91,32 @@
           }
         </div>
       }
+
+      @if (pendingSniperOrdersForUnit().length) {
+        <div class="umd-pending">
+          <div class="umd-subhead">Ordre sniper en attente</div>
+          @for (order of pendingSniperOrdersForUnit(); track order.id) {
+            <div class="umd-pending-row">
+              <span
+                >Secteur {{ order.fromSectorNumber }} → {{ order.targetSectorNumber }} ({{
+                  order.status
+                }})</span
+              >
+              <div class="umd-pending-actions">
+                <button
+                  mat-icon-button
+                  color="warn"
+                  [disabled]="busy()"
+                  matTooltip="Annuler l'ordre sniper"
+                  (click)="cancelSniperOrder(order.id)"
+                >
+                  <mat-icon>cancel</mat-icon>
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
     </section>
   </mat-dialog-content>
 

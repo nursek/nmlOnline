@@ -95,6 +95,10 @@
         font-size: 0.72rem;
         color: shared.$text-muted;
       }
+      .usp-reason {
+        color: var(--danger);
+        font-weight: 600;
+      }
     }
   }
 }

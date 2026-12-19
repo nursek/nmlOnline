@@ -12,6 +12,7 @@ import com.mg.nmlonline.config.BoardScopeFilter;
 import com.mg.nmlonline.domain.service.GameEndService;
 import com.mg.nmlonline.domain.service.PlayerService;
 import com.mg.nmlonline.domain.service.ResourceService;
+import com.mg.nmlonline.domain.service.TurnService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -29,12 +30,14 @@ public class PlayerController {
     private final PlayerService playerService;
     private final ResourceService resourceService;
     private final GameEndService gameEndService;
+    private final TurnService turnService;
 
     public PlayerController(PlayerService playerService, ResourceService resourceService,
-                            GameEndService gameEndService) {
+                            GameEndService gameEndService, TurnService turnService) {
         this.playerService = playerService;
         this.resourceService = resourceService;
         this.gameEndService = gameEndService;
+        this.turnService = turnService;
     }
 
     @GetMapping
@@ -49,10 +52,11 @@ public class PlayerController {
         Long boardId = (Long) request.getAttribute(BoardScopeFilter.BOARD_ID_ATTRIBUTE);
         Player player = playerService.findByUserId(userId, boardId);
         GameEndService.GameOutcome game = gameEndService.getState(boardId);
+        int currentTurn = turnService.getCurrentTurn(boardId);
         if (player == null) {
             return new PlayerStatusDto(false, null, null, null, false,
                     game.finished(), game.finalTurn(), game.winnerPlayerId(), game.winnerName(),
-                    game.posthumous(), game.winnerAdjusted(), false);
+                    game.posthumous(), game.winnerAdjusted(), false, false);
         }
         boolean winner = player.getId().equals(game.winnerPlayerId());
         return new PlayerStatusDto(player.isEliminated(),
@@ -60,7 +64,7 @@ public class PlayerController {
                 player.getEliminatedTurn(),
                 player.getEliminatedByPlayerId(),
                 true, game.finished(), game.finalTurn(), game.winnerPlayerId(), game.winnerName(),
-                game.posthumous(), game.winnerAdjusted(), winner);
+                game.posthumous(), game.winnerAdjusted(), winner, player.hasEndedTurn(currentTurn));
     }
 
     @GetMapping("/me")

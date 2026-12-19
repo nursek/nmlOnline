@@ -112,3 +112,13 @@ export interface TurnFinalizeResult {
   gazetteDraftTurn?: number | null;
   message: string | null;
 }
+
+export interface TurnStatus {
+  currentTurn: number;
+  autoResolve: boolean;
+  turnEnded: boolean;
+  humansAlive: number;
+  humansEnded: number;
+  resolving: boolean;
+  gameFinished: boolean;
+}

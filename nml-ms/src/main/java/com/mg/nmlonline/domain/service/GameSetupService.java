@@ -9,6 +9,7 @@ import com.mg.nmlonline.domain.model.building.Building;
 import com.mg.nmlonline.domain.model.building.BuildingType;
 import com.mg.nmlonline.domain.model.notification.NotificationType;
 import com.mg.nmlonline.domain.model.player.Player;
+import com.mg.nmlonline.domain.model.player.PlayerKind;
 import com.mg.nmlonline.domain.model.player.PlayerRace;
 import com.mg.nmlonline.domain.model.sector.Sector;
 import com.mg.nmlonline.domain.model.unit.Unit;
@@ -46,13 +47,15 @@ public class GameSetupService {
     private final TurnService turnService;
     private final PlayerMapper playerMapper;
     private final NotificationService notificationService;
+    private final ComputerPlayerService computerPlayerService;
 
     public GameSetupService(BoardService boardService, PlayerService playerService,
                             UnitRepository unitRepository, BuildingRepository buildingRepository,
                             BuildingService buildingService, GameCharacterService gameCharacterService,
                             PlayerStatsService playerStatsService, AdminAuditService adminAuditService,
                             TurnService turnService, PlayerMapper playerMapper,
-                            NotificationService notificationService) {
+                            NotificationService notificationService,
+                            ComputerPlayerService computerPlayerService) {
         this.boardService = boardService;
         this.playerService = playerService;
         this.unitRepository = unitRepository;
@@ -64,6 +67,7 @@ public class GameSetupService {
         this.turnService = turnService;
         this.playerMapper = playerMapper;
         this.notificationService = notificationService;
+        this.computerPlayerService = computerPlayerService;
     }
 
     public PlayerDto createTemplatePlayer(Long boardId, AdminTemplatePlayerRequestDto request) {
@@ -77,6 +81,7 @@ public class GameSetupService {
 
         Player player = new Player(name);
         player.setBoardId(boardId);
+        player.setKind(parseKind(request.kind()));
         player.setRace(race);
         player.getStats().setMoney(STARTING_MONEY);
         player.initializeStartingMoney();
@@ -138,9 +143,45 @@ public class GameSetupService {
                             buildingsTotal,
                             units.size(),
                             unitsUnclassified,
-                            player.isPreparationReady());
+                            player.isPreparationReady(),
+                            player.getKind().name());
                 })
                 .toList();
+    }
+
+    public void setPlayerKind(Long boardId, Long playerId, String kindValue) {
+        Player player = playerService.findByIdForUpdate(playerId);
+        if (player == null) {
+            throw new IllegalArgumentException("Joueur introuvable : " + playerId);
+        }
+        Board board = boardOf(boardId);
+        requirePreparation(board);
+        if (!boardId.equals(player.getBoardId())) {
+            throw new IllegalArgumentException("Ce joueur n'appartient pas à la partie");
+        }
+        PlayerKind kind = parseKind(kindValue);
+        if (kind == PlayerKind.COMPUTER && player.getUserId() != null) {
+            throw new IllegalStateException("Déliez d'abord le compte avant de passer ce joueur en ordinateur");
+        }
+        if (player.getKind() == kind) {
+            return;
+        }
+        player.setKind(kind);
+        playerService.save(player);
+        adminAuditService.record(boardId, playerId, AdminAuditAction.SET_PLAYER_KIND,
+                "Type de joueur : " + kind.name());
+    }
+
+    public void setAutoResolve(Long boardId, boolean autoResolve) {
+        Board board = boardOf(boardId);
+        requirePreparation(board);
+        if (board.isAutoResolve() == autoResolve) {
+            return;
+        }
+        board.setAutoResolve(autoResolve);
+        boardService.save(board);
+        adminAuditService.record(boardId, null, AdminAuditAction.SET_AUTO_RESOLVE,
+                "Résolution automatique : " + (autoResolve ? "activée" : "désactivée"));
     }
 
     public void startGame(Long boardId) {
@@ -149,13 +190,20 @@ public class GameSetupService {
         requirePreparation(board);
         assertPlayerSetUnchanged(boardId, players);
         for (Player player : players) {
-            if (player.getUserId() == null) {
+            if (!player.isComputer() && player.getUserId() == null) {
                 throw new IllegalStateException(
                         "Le joueur '" + player.getName() + "' n'a pas de compte relié");
+            }
+            if (player.isComputer() && player.getUserId() != null) {
+                throw new IllegalStateException(
+                        "Le joueur '" + player.getName() + "' est un ordinateur et ne doit pas avoir de compte");
             }
             if (board.getSectorsByOwner(player.getId()).isEmpty()) {
                 throw new IllegalStateException(
                         "Le joueur '" + player.getName() + "' n'a pas de secteur de départ");
+            }
+            if (player.isComputer()) {
+                computerPlayerService.prepareForStart(player, board);
             }
             placeRemainingStartingElements(board, player);
             playerStatsService.recalculateStats(player, board);
@@ -219,23 +267,31 @@ public class GameSetupService {
                 throw new IllegalArgumentException("Le secteur " + number + " est déjà occupé");
             }
         }
-        for (Sector owned : board.getSectorsByOwner(player.getId())) {
+        List<Sector> ownedSectors = board.getSectorsByOwner(player.getId());
+        for (Sector owned : ownedSectors) {
             if (!selected.contains(owned.getNumber()) && hasEntities(owned, player)) {
                 throw new IllegalStateException(
                         "Le joueur a déjà des entités sur le secteur " + owned.getNumber());
             }
         }
-        for (Sector owned : board.getSectorsByOwner(player.getId())) {
+        boolean changed = ownedSectors.size() != selected.size()
+                || ownedSectors.stream()
+                .map(Sector::getNumber)
+                .anyMatch(number -> !selected.contains(number));
+        for (Sector owned : ownedSectors) {
             owned.setOwnerAndColor(null, null);
         }
         for (Integer number : selected) {
             board.assignOwner(number, player.getId(), "#ffffff");
         }
+        if (changed) {
+            player.setPreparationReady(false);
+        }
     }
 
     private boolean hasEntities(Sector sector, Player player) {
         if (!sector.getArmy().isEmpty() || !sector.getBuildings().isEmpty()
-                || !sector.getVehicles().isEmpty()) {
+                || !sector.getVehicles().isEmpty() || !sector.getCharacters().isEmpty()) {
             return true;
         }
         return player.getCharacter() != null && player.getCharacter().getSector() != null
@@ -303,6 +359,17 @@ public class GameSetupService {
             return PlayerRace.valueOf(race.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Race invalide : " + race);
+        }
+    }
+
+    private PlayerKind parseKind(String value) {
+        if (value == null || value.isBlank()) {
+            return PlayerKind.HUMAN;
+        }
+        try {
+            return PlayerKind.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Type de joueur invalide : " + value);
         }
     }
 

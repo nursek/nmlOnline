@@ -411,7 +411,13 @@ export class JoueurComponent {
     const vehicleId = group.vehicleIds[0];
     if (vehicleId == null) return;
     const placed = await this.playerService.placeVehicle(vehicleId, boardId, sectorNumber);
-    if (placed) void this.playerActionsService.loadActions();
+    if (placed) {
+      void this.playerActionsService.loadActions();
+    } else {
+      this.snackBar.open(this.playerService.error() ?? 'Déploiement impossible', 'Fermer', {
+        duration: 5000,
+      });
+    }
   }
 
   openUnitPlacementModal(group: ReserveGroup): void {
@@ -435,9 +441,18 @@ export class JoueurComponent {
     boardId: number,
     sectorNumber: number,
   ): Promise<void> {
+    let placedAll = true;
     for (const unitId of group.unitIds) {
       const placed = await this.playerService.placeUnit(unitId, boardId, sectorNumber);
-      if (!placed) break;
+      if (!placed) {
+        placedAll = false;
+        break;
+      }
+    }
+    if (!placedAll) {
+      this.snackBar.open(this.playerService.error() ?? 'Déploiement impossible', 'Fermer', {
+        duration: 5000,
+      });
     }
     void this.playerActionsService.loadActions();
   }
@@ -511,6 +526,12 @@ export class JoueurComponent {
               if (ok) {
                 void this.playerActionsService.loadActions();
                 this.snackBar.open('Bâtiment déplacé', 'Fermer', { duration: 3000 });
+              } else {
+                this.snackBar.open(
+                  this.playerService.error() ?? 'Déplacement impossible',
+                  'Fermer',
+                  { duration: 5000 },
+                );
               }
             });
         }

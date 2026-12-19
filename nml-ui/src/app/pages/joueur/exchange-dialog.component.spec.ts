@@ -53,16 +53,14 @@ describe('ExchangeDialogComponent', () => {
     page.partners();
     TestBed.tick();
 
-    http
-      .expectOne('/api/players?size=500')
-      .flush({
-        content: [
-          { id: 1, name: 'lurio' },
-          { id: 3, name: 'trazyn' },
-          { id: 2, name: 'nursek' },
-        ],
-        totalElements: 3,
-      } satisfies Partial<{ content: Partial<Player>[]; totalElements: number }>);
+    http.expectOne('/api/players?size=500').flush({
+      content: [
+        { id: 1, name: 'lurio' },
+        { id: 3, name: 'trazyn' },
+        { id: 2, name: 'nursek' },
+      ],
+      totalElements: 3,
+    } satisfies Partial<{ content: Partial<Player>[]; totalElements: number }>);
     await TestBed.inject(ApplicationRef).whenStable();
     TestBed.tick();
 
@@ -75,6 +73,7 @@ describe('ExchangeDialogComponent', () => {
 
     page.setMoney({ target: { value: '9999' } } as unknown as Event);
     expect(page.money()).toBe(1000);
+    expect(page.moneyLimited()).toBe(true);
     page.setMoney({ target: { value: '-5' } } as unknown as Event);
     expect(page.money()).toBe(0);
 
@@ -84,9 +83,14 @@ describe('ExchangeDialogComponent', () => {
     page.addItem();
     expect(page.items()).toEqual([{ resourceName: 'Auramite', quantity: 3 }]);
     expect(page.canAdd()).toBe(false);
+    page.resourceName.set('Auramite');
+    expect(page.resourceError()).toContain('déjà ajoutée');
 
     page.removeItem('Auramite');
     expect(page.items()).toEqual([]);
+    page.resourceName.set('Auramite');
+    page.setResourceQuantity({ target: { value: '99' } } as unknown as Event);
+    expect(page.resourceError()).toContain('Stock disponible : 5');
     page.setResourceQuantity({ target: { value: '0' } } as unknown as Event);
     expect(page.resourceQuantity()).toBe(1);
   });
@@ -124,7 +128,10 @@ describe('ExchangeDialogComponent', () => {
 
   it('accepte, refuse et annule avec notification conditionnelle', async () => {
     const page = component();
-    const offer = { id: 7, resources: [{ quantity: 2, resourceName: 'Auramite' }] } as ExchangeOffer;
+    const offer = {
+      id: 7,
+      resources: [{ quantity: 2, resourceName: 'Auramite' }],
+    } as ExchangeOffer;
 
     await page.accept(offer);
     await page.decline(offer);

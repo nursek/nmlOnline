@@ -50,15 +50,23 @@
       </div>
 
       <div class="building-actions">
-        @if ((currentTurn() ?? 0) >= 2) {
-          <button mat-stroked-button color="primary" (click)="exchange.emit()">
-            <mat-icon>swap_horiz</mat-icon>
-            Échange
-            @if (pendingOffers() > 0) {
-              ({{ pendingOffers() }})
-            }
-          </button>
-        }
+        <button
+          mat-stroked-button
+          color="primary"
+          [disabled]="(currentTurn() ?? 0) < 2"
+          [matTooltip]="
+            (currentTurn() ?? 0) < 2
+              ? 'Les échanges entre joueurs ouvrent au tour 2'
+              : 'Proposer ou accepter un échange'
+          "
+          (click)="exchange.emit()"
+        >
+          <mat-icon>swap_horiz</mat-icon>
+          Échange
+          @if (pendingOffers() > 0) {
+            ({{ pendingOffers() }})
+          }
+        </button>
         <button
           mat-stroked-button
           color="primary"

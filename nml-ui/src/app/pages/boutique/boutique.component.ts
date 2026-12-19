@@ -365,6 +365,11 @@ export class BoutiqueComponent {
   addVehicleToCart(vehicleType: VehicleTypeInfo): void {
     const qty = this.vehicleQuantities()[vehicleType.name] ?? 1;
     this.shop.addVehicleToCart(vehicleType, qty);
+    this.vehicleQuantities.update((prev) => {
+      const next = { ...prev };
+      delete next[vehicleType.name];
+      return next;
+    });
   }
 
   removeVehicleFromCart(name: string): void {
@@ -462,9 +467,14 @@ export class BoutiqueComponent {
   }
 
   onUnitQuantityInput(entry: UnitCatalogEntry, uc: UnitClass, event: Event): void {
-    const value = (event.target as HTMLInputElement).valueAsNumber;
-    if (Number.isNaN(value)) return;
+    const input = event.target as HTMLInputElement;
+    const value = input.valueAsNumber;
+    if (Number.isNaN(value)) {
+      input.value = String(this.unitQuantityToAdd(entry, uc));
+      return;
+    }
     this.setUnitQuantity(entry, uc, value);
+    input.value = String(this.unitQuantityToAdd(entry, uc));
   }
 
   normalizeUnitQuantity(entry: UnitCatalogEntry, uc: UnitClass, event: Event): void {
@@ -555,8 +565,18 @@ export class BoutiqueComponent {
   }
 
   addToSellCart(resource: PlayerResource): void {
+    if (resource.id == null || !this.canAddSellCart(resource)) return;
     const qty = this.getSellQty(resource);
     this.shop.addToSellCart(resource, qty);
+    this.resourceSellQuantities.update((prev) => {
+      const next = { ...prev };
+      delete next[resource.id!];
+      return next;
+    });
+  }
+
+  canAddSellCart(resource: PlayerResource): boolean {
+    return resource.id != null && this.getSellCartQuantity(resource.id) < this.sellQtyMax(resource);
   }
 
   removeFromSellCart(resourceId: number): void {

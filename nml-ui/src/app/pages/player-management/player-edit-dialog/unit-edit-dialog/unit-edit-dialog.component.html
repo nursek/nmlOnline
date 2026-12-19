@@ -12,6 +12,7 @@
             min="0"
             step="0.5"
             [value]="experience()"
+            [attr.aria-invalid]="experienceError() ? 'true' : null"
             (input)="experience.set(+$any($event.target).value)"
           />
         </mat-form-field>
@@ -19,6 +20,9 @@
           Blessée
         </mat-checkbox>
       </div>
+      @if (experienceError(); as error) {
+        <p class="hint warn" role="alert">{{ error }}</p>
+      }
     </section>
 
     <section class="block">
@@ -33,10 +37,16 @@
           }
         </mat-select>
       </mat-form-field>
+      @if (classes().length === 0) {
+        <p class="hint warn" role="alert">Choisissez au moins une classe.</p>
+      }
       @if (classes().length === 1 && !canAddSecondClass()) {
         <p class="hint">
           Deuxième classe réservée aux unités non LARBIN/VOYOU avec au moins 5 d'expérience.
         </p>
+      }
+      @if (classes().length >= 2) {
+        <p class="hint">Maximum 2 classes.</p>
       }
       @if (incompatibleEquipment().length > 0) {
         <p class="hint warn">
@@ -114,6 +124,9 @@
           Équiper
         </button>
       </div>
+      @if (availableEquipments().length === 0) {
+        <p class="hint">Aucun équipement compatible disponible dans l'inventaire.</p>
+      }
     </section>
 
     <div class="actions">
@@ -121,7 +134,7 @@
         mat-flat-button
         color="primary"
         (click)="save()"
-        [disabled]="busy() || classes().length === 0"
+        [disabled]="busy() || classes().length === 0 || experienceError() !== null"
       >
         Enregistrer
       </button>

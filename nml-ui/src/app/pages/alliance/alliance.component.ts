@@ -13,6 +13,7 @@ import { AllianceStateService } from '../../services/alliance-state.service';
 import { PlayerService } from '../../services/player.service';
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog/confirm-dialog.component';
 import { Player } from '../../models';
+import { httpErrorMessage } from '../../core/http-error.interceptor';
 
 @Component({
   selector: 'app-alliance',
@@ -42,6 +43,7 @@ export class AllianceComponent {
   readonly error = this.allianceState.error;
   readonly player = this.playerService.player;
   readonly players = signal<Player[]>([]);
+  readonly playersError = signal<string | null>(null);
   readonly targetPlayerId = signal<number | null>(null);
 
   constructor() {
@@ -99,12 +101,13 @@ export class AllianceComponent {
     }
   }
 
-  private async loadPlayers(): Promise<void> {
+  async loadPlayers(): Promise<void> {
+    this.playersError.set(null);
     try {
       const page = await firstValueFrom(this.api.getPlayerSummaries());
       this.players.set(page.content);
-    } catch {
-      // Liste secondaire : le formulaire de proposition reste vide.
+    } catch (error) {
+      this.playersError.set(httpErrorMessage(error, 'Impossible de charger les joueurs'));
     }
   }
 

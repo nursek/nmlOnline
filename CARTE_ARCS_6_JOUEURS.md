@@ -82,6 +82,11 @@ Le `board.json` porte le nom **Carte 6 Joueurs (Arcs)** ; importez-le via l'admi
 comme plateau de démo, voir le guide principal). Les joueurs s'importent ensuite avec **2 secteurs
 chacun** : `1,2`, `3,4`, `5,6`, `7,8`, `9,10`, `11,12`, QG `1,3,5,7,9,11`.
 
+Le preset **`arcs-1v1`** (« Carte 6 Joueurs (1v1) ») réutilise cette carte avec **deux spots
+opposés** (`[1,2]` et `[7,8]`) : seuls deux joueurs (humains ou ordinateurs) sont créés, les
+autres secteurs restent neutres. La case de résolution automatique est pré-cochée dans
+« Nouvelle partie ».
+
 Les 13 secteurs neutres (dont les 3 arcs) sont recouverts d'un motif de hachures **opaque** : le
 décor sous ces secteurs ne se voit qu'après capture. Les secteurs possédés sont teintés à ~50 % par
 la couleur du joueur.
