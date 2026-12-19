@@ -1,0 +1,42 @@
+# Leads à valider — nmlOnline run-1
+
+Ces enregistrements sont ancrés dans la source mais dépendent d'un fait de déploiement ou d'exécution non observable. Ils ne portent **aucune sévérité** et ne doivent pas être traités comme des vulnérabilités confirmées.
+
+## JwtSecretValidator accepte des secrets publiés dans le dépôt
+
+**Trace source**
+
+1. `nml-ms/src/main/resources/application.properties:43` (entrypoint) — Production bootstrap binds the signing key and pepper to JWT_SECRET/JWT_PEPPER (application.properties:43-44, application-prod.properties:23-24) with no default, so the operator-supplied value is exactly what the startup guard receives.
+2. `nml-ms/src/main/java/com/mg/nmlonline/config/JwtSecretValidator.java:23` (propagation) — Spring scans this @Component during context startup and calls validate() on the secret (min 32, line 25) and the pepper (min 16, line 26); a throw here aborts the boot.
+3. `nml-ms/src/main/java/com/mg/nmlonline/config/JwtSecretValidator.java:33` (propagation) — Rejection happens only for the four COMPROMISED strings (12-16) or the seven-alternative PLACEHOLDER regex (19-21), so a previously published secret/pepper that is at least the minimum length and contains none of those substrings starts the application.
+4. `nml-ms/src/main/java/com/mg/nmlonline/domain/service/JwtService.java:30` (sink) — The accepted secret becomes the HMAC key used by signWith for every access and refresh token (lines 49 and 65); JwtAuthenticationFilter:52-53 maps the token's role claim to ROLE_ADMIN, and UserService:171,82 concatenates the accepted pepper to the password before BCrypt. A publicly known secret at this sink means forgeable ADMIN tokens; a public pepper weakens every stored hash.
+
+**Preuves**
+
+- `SECURITY.md:25` — The control's own description: JwtSecretValidator refuses to start with a secret shorter than 32 characters, a pepper shorter than 16, or a value previously published in this repository.
+- `SECURITY.md:72` — Operator instruction repeats the invariant: every value that was once committed is rejected at startup.
+- `SECURITY.md:91` — Known-limitations table lists 'Secrets committed in history / Old values are public' with 'Rejected at startup by JwtSecretValidator' as the mitigation, which the probe disproves for the published values.
+- `README.md:759` — Public claim: the application fails to start when either secret uses a value published in this repository's history.
+- `README.md:333` — The production docker run example sets JWT_PEPPER to your-16+-char-production-pepper; that published literal is ACCEPTED (probe), while the paired secret on line 332 is refused only because it is 31 characters long.
+- `nml-ms/src/main/java/com/mg/nmlonline/config/JwtSecretValidator.java:12` — COMPROMISED holds exactly four values: the two CI test values (test-secret-key-for-ci-at-least-32-chars-long, test-pepper-value-for-ci-tests-only) and the two 2026 CI rotation values (ci-jwt-secret-rotated-2026-not-for-production, ci-pepper-rotated-2026). The README dev values are not in this set (the PLACEHOLDER regex rejects them); no historical default appears in either list.
+- `nml-ms/src/main/java/com/mg/nmlonline/config/JwtSecretValidator.java:19` — PLACEHOLDER matches do-not-use|dev-only|change-?me|placeholder|example|sample|not-for-production; it misses 'default-...-change-in-prod', 'votre-cle-...' and 'your-...' style values.
+- `nml-ms/src/main/java/com/mg/nmlonline/config/JwtSecretValidator.java:18` — The comment records the intent ('Refus par défaut : le dépôt publie des exemples de dev, une liste noire seule les laisse passer') but the list was never completed.
+- `nml-ms/src/test/java/com/mg/nmlonline/config/JwtSecretValidatorTest.java:13` — The only regression test exercises the two README dev values (rejected by the regex) and the two CI test values (in COMPROMISED), plus a random UUID pair; no historical default, README production literal or rotation value is covered, so the gap is invisible to CI.
+- `nml-ms/src/main/java/com/mg/nmlonline/config/JwtAuthenticationFilter.java:52` — The filter turns the token's role claim into ROLE_ADMIN (line 53) without reloading the user from the database, so a token minted with a published secret grants administrator authority.
+- `nml-ms/src/main/java/com/mg/nmlonline/domain/service/UserService.java:171` — applyPepper concatenates the pepper to the raw password (line 171) and line 82 BCrypt-encodes the result, so a published pepper removes the secret ingredient from every stored hash.
+- `agents/h8b-deploy/artifacts/probe-summary.txt:11` — Promoted probe output: the default fallback secret and pepper, both French secret variants, a shortened French variant and the README production pepper are ACCEPTED, while the README dev secret and the CI secret are rejected.
+
+**Blocage exact**
+
+- Which JWT_SECRET/JWT_PEPPER a live deployment uses is not source-observable: no committed compose file, Helm chart, .env, workflow variable or entrypoint pins them (only the placeholder README examples exist), so the record cannot prove that a running instance holds one of the published literals.
+- Whether the operator generated a random value or copied a published one is deployment history. The repository's prod profile first appears in b373dec (2026-06-26), after de781f8 (2026-02-21) removed the defaults, so a deployment following the documented path could not inherit them into a persistent database across the switch; reuse requires copying an old value (or having run a pre-de781f8 deployment with external datasource overrides), and only the pepper has a documented compatibility motive (SECURITY.md:73: keep it stable or every stored password is invalidated).
+- Whether the repository is publicly readable, which makes the historical literals attacker-known, is a hosting fact; SECURITY.md:91 itself classifies old values as public, but repository visibility determines who can read them.
+
+**Plan de validation local**
+
+Deterministic failing regression test (independently reproduced by this verifier): the corpus is the exact literals published by git history - `git log --all -p -S'hmac-sha256' -- '*.java' '*.properties'` and `git log --all -p -S'jwt.pepper' -- '*.properties'` - plus README.md:86-91, 230-231 and 332-333: default-secret-key-very-long-for-hmac-sha256-change-in-prod, votre-cle-secrete-jwt-tres-longue-minimum-32-caracteres-pour-hs256, votre-cle-secrete-jwt-tres-longue-minimum-32-caracteres-pour-hs512, secret-key-very-long-for-hmac-sha256-1234567890, default-pepper-secret-change-in-production, votre-pepper-secret-pour-hash-refresh-token-change-in-prod, your-16+-char-production-pepper. Assert that new JwtSecretValidator(<published secret>, <random pepper>) and new JwtSecretValidator(<random secret>, <published pepper>) throw IllegalArgumentException. The probe was run without Maven inside the sandbox: javac (JDK 25) on the current JwtSecretValidator.java with spring-beans/spring-context/spring-core 7.0.9 on the classpath, then a main that prints ACCEPTED/rejected. Today it prints ACCEPTED for all seven literals above and rejected for the four COMPROMISED values, both README dev values and your-32+-char-production-secret (length only), so the regression test fails as expected. Command shape: sandbox-run.sh v4b-jwt-denylist 'cd /tmp/work && javac -cp <spring jars> -d classes src/com/mg/nmlonline/config/JwtSecretValidator.java src/Probe.java && java -cp classes:<spring jars> Probe'.
+
+**Vérification opérateur (sans trafic vers un déploiement)**
+
+Owner-observed, non-destructive: read the effective JWT_SECRET and JWT_PEPPER of the running container (docker inspect / orchestrator secret store / process environment) and compare them verbatim with the seven literals above, recording only match/no-match and never the live value. If JWT_SECRET matches a published literal, the instance is affected: rotate it to a fresh random value of at least 32 characters (all existing access and refresh tokens are invalidated) and treat tokens issued under the old key as forgeable. If JWT_PEPPER matches, the stored hashes were computed over password+public pepper; the legacy rehash path upgrades only hashes made without a pepper (UserService:69-75), so a pepper change forces a password reset - schedule it as a coordinated reset. If neither matches, the deployment is unaffected, but the documented invariant is still false for any future copy of a published value, so complete or replace the denylist independently.
+

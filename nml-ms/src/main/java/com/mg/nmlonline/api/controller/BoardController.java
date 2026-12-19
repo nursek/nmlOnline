@@ -98,21 +98,6 @@ public class BoardController {
         return ResponseEntity.noContent().build();
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'INSTANCE_ADMIN')")
-    @PutMapping("/{boardId}/sectors/{sectorNumber}/owner")
-    public ResponseEntity<Void> assignOwnerToSector(
-            @PathVariable("boardId") Long boardId,
-            @PathVariable("sectorNumber") int sectorNumber,
-            @RequestParam("playerId") Long playerId,
-            @RequestParam("color") String color,
-            HttpServletRequest request) {
-        if (!isCurrentBoard(boardId, request)) {
-            return ResponseEntity.notFound().build();
-        }
-        boolean success = boardService.assignOwnerToSector(boardId, sectorNumber, playerId, color);
-        return success ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
-    }
-
     @GetMapping("/{boardId}/sectors/neighbors")
     public ResponseEntity<Boolean> areNeighbors(
             @PathVariable("boardId") Long boardId,
@@ -139,4 +124,3 @@ public class BoardController {
         return ResponseEntity.ok(hasConflict);
     }
 }
-

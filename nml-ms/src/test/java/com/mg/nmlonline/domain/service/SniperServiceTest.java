@@ -123,6 +123,28 @@ class SniperServiceTest {
     }
 
     @Test
+    @DisplayName("Allié aux deux camps : aucun tir de soutien, en duel comme en impasse")
+    void bothAlliedSniperNeverFiresOnAlly() {
+        when(allianceGraph.areAllied(BOARD_ID, 2L, PLAYER_ID)).thenReturn(true);
+        when(allianceGraph.areAllied(BOARD_ID, 3L, PLAYER_ID)).thenReturn(true);
+
+        SniperService.DuelSupport duel = service.collectDuelSupport(
+                BOARD_ID, TURN, TARGET_SECTOR, List.of(2L), List.of(3L), Set.of());
+
+        assertTrue(duel.attackers().isEmpty(), "Aucune salve ne doit frapper l'allié défenseur");
+        assertTrue(duel.defenders().isEmpty());
+        assertTrue(duel.independents().isEmpty());
+        assertTrue(duel.resolvedOrders().contains(order));
+
+        SniperService.StandoffSupport standoff = service.collectStandoffSupport(
+                BOARD_ID, TURN, TARGET_SECTOR, List.of(List.of(2L), List.of(3L)), Set.of());
+
+        assertTrue(standoff.byCamp().isEmpty(), "Un allié des deux camps ne rejoint aucun camp");
+        assertTrue(standoff.independents().isEmpty());
+        assertTrue(standoff.resolvedOrders().contains(order));
+    }
+
+    @Test
     @DisplayName("Annule quand l'unité a quitté son secteur ou n'est plus une sniper")
     void cancelsWhenUnitMovedOrNotSniper() {
         Board board = new Board();

@@ -78,7 +78,8 @@ public class BoardScopeFilter extends OncePerRequestFilter {
                 return;
             }
             if (!boardRepository.existsById(boardId)) {
-                reject(response, HttpStatus.NOT_FOUND, "Partie inconnue : " + raw);
+                // Même refus qu'une partie existante sans rôle : ne pas révéler l'existence des parties.
+                reject(response, HttpStatus.FORBIDDEN, "Vous ne participez pas à cette partie.");
                 return;
             }
         }

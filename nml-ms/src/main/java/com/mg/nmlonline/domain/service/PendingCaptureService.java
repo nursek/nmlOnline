@@ -26,13 +26,16 @@ public class PendingCaptureService {
     private final PendingCaptureRepository repository;
     private final BoardRepository boardRepository;
     private final PlayerRepository playerRepository;
+    private final TurnLock turnLock;
 
     public PendingCaptureService(PendingCaptureRepository repository,
                                  BoardRepository boardRepository,
-                                 PlayerRepository playerRepository) {
+                                 PlayerRepository playerRepository,
+                                 TurnLock turnLock) {
         this.repository = repository;
         this.boardRepository = boardRepository;
         this.playerRepository = playerRepository;
+        this.turnLock = turnLock;
     }
 
     /** Camp allié gagnant : le secteur redevient neutre, l'admin tranchera entre les candidats. */
@@ -82,12 +85,23 @@ public class PendingCaptureService {
         if (pending.isResolved()) {
             throw new IllegalStateException("Cette attribution est déjà résolue.");
         }
+        if (turnLock.isLocked(boardId)) {
+            throw new IllegalStateException(
+                    "La résolution du tour est en cours — réessayez après la fin du tour");
+        }
+        if (!pending.candidateIds().contains(playerId)) {
+            throw new IllegalArgumentException(
+                    "Le joueur ciblé n'est pas candidat à cette capture");
+        }
         Board board = boardRepository.findById(pending.getBoardId())
                 .orElseThrow(() -> new EntityNotFoundException("Plateau introuvable : " + pending.getBoardId()));
-        if (playerRepository.findById(playerId)
-                .map(player -> !boardId.equals(player.getBoardId()))
-                .orElse(true)) {
-            throw new IllegalArgumentException("Le joueur ciblé ne joue pas dans cette partie");
+        Player target = playerRepository.findById(playerId)
+                .filter(player -> boardId.equals(player.getBoardId()))
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Le joueur ciblé ne joue pas dans cette partie"));
+        if (target.isEliminated()) {
+            throw new IllegalArgumentException(
+                    "Impossible de céder un secteur à un joueur éliminé");
         }
         String color = board.getSectorsByOwner(playerId).stream()
                 .map(Sector::getColor)

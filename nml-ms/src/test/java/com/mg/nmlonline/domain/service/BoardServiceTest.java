@@ -128,31 +128,4 @@ class BoardServiceTest {
         assertNull(incoming.getId(), "un board créé ne doit jamais réutiliser un id fourni");
     }
 
-    @Test
-    @DisplayName("Assignation d'un secteur : joueur de la partie accepté, joueur d'une autre partie refusé")
-    void assignOwnerIsScopedToTheBoard() {
-        Board board = new Board();
-        board.setId(1L);
-        board.addSector(new Sector(5, "Secteur 5"));
-        when(boardRepository.findById(1L)).thenReturn(Optional.of(board));
-
-        Player local = new Player("Local");
-        local.setId(42L);
-        local.setBoardId(1L);
-        Player foreign = new Player("Etranger");
-        foreign.setId(43L);
-        foreign.setBoardId(2L);
-        when(playerRepository.findById(42L)).thenReturn(Optional.of(local));
-        when(playerRepository.findById(43L)).thenReturn(Optional.of(foreign));
-
-        assertTrue(boardService.assignOwnerToSector(1L, 5, 42L, "#00ff00"));
-        assertEquals(42L, board.getSector(5).getOwnerId());
-
-        assertFalse(boardService.assignOwnerToSector(1L, 5, 43L, "#ff0000"),
-                "Un joueur d'une autre partie ne peut pas recevoir un secteur");
-        assertEquals(42L, board.getSector(5).getOwnerId());
-
-        assertFalse(boardService.assignOwnerToSector(1L, 999, 42L, "#00ff00"));
-        assertFalse(boardService.assignOwnerToSector(2L, 5, 42L, "#00ff00"));
-    }
 }

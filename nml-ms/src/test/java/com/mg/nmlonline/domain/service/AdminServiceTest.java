@@ -1,6 +1,7 @@
 package com.mg.nmlonline.domain.service;
 
 import com.mg.nmlonline.domain.model.player.Player;
+import com.mg.nmlonline.domain.model.board.Board;
 import com.mg.nmlonline.domain.model.user.User;
 import com.mg.nmlonline.infrastructure.repository.ResourceRepository;
 import com.mg.nmlonline.infrastructure.repository.BoardAdminRepository;
@@ -15,6 +16,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -62,6 +65,13 @@ class AdminServiceTest {
         return new Player(PLAYER_NAME);
     }
 
+    private Board preparationBoard() {
+        Board board = new Board();
+        board.setId(BOARD_ID);
+        board.setCurrentTurn(0);
+        return board;
+    }
+
     @Test
     @DisplayName("password fourni + user inexistant → crée un nouveau User (role USER), encode, save et lie")
     void shouldCreateNewUserWhenImportingWithPassword() throws Exception {
@@ -75,6 +85,7 @@ class AdminServiceTest {
         when(playerImportService.importPlayer(dto, BOARD_ID)).thenReturn(player);
         when(playerService.findByName(BOARD_ID, PLAYER_NAME)).thenReturn(null);
         when(playerService.save(any(Player.class))).thenReturn(persisted);
+        when(boardService.getBoardByIdForUpdate(BOARD_ID)).thenReturn(Optional.of(preparationBoard()));
         when(userRepository.findByUsername(PLAYER_NAME)).thenReturn(null);
         when(userService.encodePassword(PASSWORD)).thenReturn("hashed:" + PASSWORD);
         User savedUser = new User();
@@ -111,6 +122,7 @@ class AdminServiceTest {
         when(playerImportService.importPlayer(dto, BOARD_ID)).thenReturn(newPlayer());
         when(playerService.findByName(BOARD_ID, PLAYER_NAME)).thenReturn(null);
         when(playerService.save(any(Player.class))).thenReturn(persisted);
+        when(boardService.getBoardByIdForUpdate(BOARD_ID)).thenReturn(Optional.of(preparationBoard()));
         when(userRepository.findByUsername(PLAYER_NAME)).thenReturn(existing);
 
         Player result = adminService.importPlayer(JSON, PASSWORD, BOARD_ID);
@@ -139,6 +151,7 @@ class AdminServiceTest {
         when(playerImportService.importPlayer(dto, BOARD_ID)).thenReturn(newPlayer());
         when(playerService.findByName(BOARD_ID, PLAYER_NAME)).thenReturn(null);
         when(playerService.save(any(Player.class))).thenReturn(persisted);
+        when(boardService.getBoardByIdForUpdate(BOARD_ID)).thenReturn(Optional.of(preparationBoard()));
         when(userRepository.findByUsername(PLAYER_NAME)).thenReturn(admin);
 
         assertThrows(SecurityException.class,
@@ -148,6 +161,41 @@ class AdminServiceTest {
         assertNull(persisted.getUserId());
         verify(userRepository, never()).save(any(User.class));
         verify(userService, never()).encodePassword(any());
+    }
+
+    @Test
+    @DisplayName("password fourni sur une partie démarrée → refus avant toute écriture")
+    void refusesPasswordImportAfterStart() throws Exception {
+        Board started = new Board();
+        started.setId(BOARD_ID);
+        started.setCurrentTurn(1);
+        when(boardService.getBoardByIdForUpdate(BOARD_ID)).thenReturn(Optional.of(started));
+
+        assertThrows(IllegalStateException.class,
+                () -> adminService.importPlayer(JSON, PASSWORD, BOARD_ID));
+
+        verifyNoInteractions(playerImportService);
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    @DisplayName("pseudo du bootstrap réservé → création de compte refusée")
+    void refusesReservedAdminUsername() throws Exception {
+        PlayerImportService.PlayerDTO dto = new PlayerImportService.PlayerDTO();
+        dto.name = "admin";
+        Player persisted = new Player("admin");
+        persisted.setId(42L);
+        when(playerImportService.parse("{\"name\":\"admin\"}")).thenReturn(dto);
+        when(playerImportService.importPlayer(dto, BOARD_ID)).thenReturn(new Player("admin"));
+        when(playerService.findByName(BOARD_ID, "admin")).thenReturn(null);
+        when(playerService.save(any(Player.class))).thenReturn(persisted);
+        when(boardService.getBoardByIdForUpdate(BOARD_ID)).thenReturn(Optional.of(preparationBoard()));
+        when(userService.isReservedUsername("admin")).thenReturn(true);
+
+        assertThrows(SecurityException.class,
+                () -> adminService.importPlayer("{\"name\":\"admin\"}", PASSWORD, BOARD_ID));
+
+        verify(userRepository, never()).save(any(User.class));
     }
 
     @Test

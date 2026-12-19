@@ -22,6 +22,8 @@ public class UserService {
 
     private static final Logger logger = LoggerFactory.getLogger(UserService.class);
 
+    public static final String BOOTSTRAP_ADMIN_USERNAME = "admin";
+
     private static final String DUMMY_HASH = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
     private static final Pattern AVATAR_DATA_URL =
@@ -47,6 +49,10 @@ public class UserService {
 
     public User findByUsername(String username) {
         return userRepo.findByUsername(username);
+    }
+
+    public boolean isReservedUsername(String username) {
+        return BOOTSTRAP_ADMIN_USERNAME.equals(username == null ? null : username.trim());
     }
 
     public Optional<User> findById(Long userId) {
@@ -91,6 +97,12 @@ public class UserService {
         }
         if (pseudo.equals(user.getUsername())) {
             return user;
+        }
+        if (isReservedUsername(user.getUsername())) {
+            throw new IllegalArgumentException("Le pseudo administrateur ne peut pas être modifié");
+        }
+        if (isReservedUsername(pseudo)) {
+            throw new IllegalArgumentException("Ce pseudo est réservé");
         }
         if (userRepo.findByUsername(pseudo) != null) {
             throw new IllegalArgumentException("Ce pseudo est déjà utilisé");
@@ -175,18 +187,20 @@ public class UserService {
         userRepo.save(user);
     }
 
+    @Transactional
     public void saveRefreshToken(User user, String refreshTokenHash, String refreshTokenJti, Long refreshTokenExpiry) {
-        user.setRefreshTokenHash(refreshTokenHash);
-        user.setRefreshTokenJti(refreshTokenJti);
-        user.setRefreshTokenExpiry(refreshTokenExpiry);
-        userRepo.save(user);
+        User managed = requireUser(user.getId());
+        managed.setRefreshTokenHash(refreshTokenHash);
+        managed.setRefreshTokenJti(refreshTokenJti);
+        managed.setRefreshTokenExpiry(refreshTokenExpiry);
     }
 
+    @Transactional
     public void resetRefreshToken(User user) {
-        user.setRefreshTokenHash(null);
-        user.setRefreshTokenJti(null);
-        user.setRefreshTokenExpiry(null);
-        userRepo.save(user);
+        User managed = requireUser(user.getId());
+        managed.setRefreshTokenHash(null);
+        managed.setRefreshTokenJti(null);
+        managed.setRefreshTokenExpiry(null);
     }
 
     /** Recherche indexée sur le JTI puis vérification du hash stocké. */

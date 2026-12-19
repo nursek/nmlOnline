@@ -64,6 +64,17 @@ class AuthRegistrationInviteTest {
     }
 
     @Test
+    void refusesReservedBootstrapUsername() {
+        when(userService.isReservedUsername("invite-user")).thenReturn(true);
+
+        ResponseStatusException reserved = assertThrows(ResponseStatusException.class,
+                () -> controller(true, "").register(request(null), new MockHttpServletRequest()));
+
+        assertEquals(HttpStatus.CONFLICT, reserved.getStatusCode());
+        verify(userService, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
     void staysOpenInDevWhenConfiguredOpen() {
         when(userService.findByUsername("invite-user")).thenReturn(null);
         when(userService.encodePassword("password123")).thenReturn("hash");

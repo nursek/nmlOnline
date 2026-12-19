@@ -192,6 +192,12 @@ class AuthProfileApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("profileuser2"));
 
+        mockMvc.perform(put("/api/profile/username")
+                        .header("Authorization", authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"admin\"}"))
+                .andExpect(status().isBadRequest());
+
         mockMvc.perform(put("/api/profile/avatar")
                         .header("Authorization", authorization)
                         .contentType(MediaType.APPLICATION_JSON)
