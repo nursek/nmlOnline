@@ -38,6 +38,9 @@ import {
         <mat-label>Nom de la partie</mat-label>
         <input matInput [value]="name()" (input)="name.set($any($event.target).value)" />
       </mat-form-field>
+      @if (!name().trim()) {
+        <p class="hint">Le nom de la partie est requis.</p>
+      }
       <p class="carte-label" id="choix-carte">Carte</p>
       <div class="cartes" role="group" aria-labelledby="choix-carte">
         @for (preset of presets(); track preset.key) {
@@ -75,6 +78,9 @@ import {
         <mat-icon>upload_file</mat-icon>
         Importer un board.json
       </button>
+      @if (presets().length > 0 && !presetKey()) {
+        <p class="hint">Choisissez une carte pour créer la partie.</p>
+      }
       @if (error(); as message) {
         <p class="error">{{ message }}</p>
       }

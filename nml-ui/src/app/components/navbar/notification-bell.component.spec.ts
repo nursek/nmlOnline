@@ -19,6 +19,7 @@ describe('NotificationBellComponent', () => {
     unreadCount: signal(2),
     unreadLabel: signal('2'),
     items: signal([notification]),
+    error: signal<string | null>(null),
     preview: signal([notification]),
     toasts: signal([]),
     reload: jest.fn().mockResolvedValue(undefined),

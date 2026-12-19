@@ -27,6 +27,9 @@ export interface TemplatePlayerData {
         <mat-label>Nom du joueur</mat-label>
         <input matInput [value]="name()" (input)="name.set($any($event.target).value)" />
       </mat-form-field>
+      @if (nameError(); as error) {
+        <p class="error" role="alert">{{ error }}</p>
+      }
 
       <mat-form-field appearance="outline" class="full">
         <mat-label>Race</mat-label>
@@ -44,18 +47,24 @@ export interface TemplatePlayerData {
         </mat-select>
       </mat-form-field>
 
-      @if (data.spots.length > 0) {
+      @if (showSpotSelect()) {
         <mat-form-field appearance="outline" class="full">
           <mat-label>Spot de départ</mat-label>
           <mat-select [value]="spotIndex()" (selectionChange)="spotIndex.set($event.value)">
             @for (spot of data.spots; track $index) {
               <mat-option [value]="$index" [disabled]="spotBlocked(spot)">
                 Spot {{ $index + 1 }} — {{ spot.join(', ') }}
+                @if (spotBlocked(spot)) {
+                  (occupé)
+                }
               </mat-option>
             }
           </mat-select>
         </mat-form-field>
       } @else {
+        @if (data.spots.length > 0) {
+          <p class="hint">Tous les spots sont occupés : saisissez 1 à 3 secteurs libres.</p>
+        }
         <mat-form-field appearance="outline" class="full">
           <mat-label>Secteurs de départ (1 à 3, séparés par des virgules)</mat-label>
           <input
@@ -75,8 +84,8 @@ export interface TemplatePlayerData {
         />
       </mat-form-field>
 
-      @if (sectorNumbers().length === 0 || sectorNumbers().length > 3) {
-        <p class="error">Choisissez 1 à 3 secteurs de départ.</p>
+      @if (sectorError(); as error) {
+        <p class="error" role="alert">{{ error }}</p>
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
@@ -116,23 +125,57 @@ export class TemplatePlayerDialogComponent {
   readonly manualSectors = signal('');
   readonly characterName = signal('');
 
-  readonly sectorNumbers = computed(() => {
-    const index = this.spotIndex();
-    if (this.data.spots.length > 0 && index !== null) {
-      return this.data.spots[index] ?? [];
+  readonly hasFreeSpot = computed(() => this.data.spots.some((spot) => !this.spotBlocked(spot)));
+  readonly showSpotSelect = computed(() => this.data.spots.length > 0 && this.hasFreeSpot());
+
+  private readonly manualParsing = computed(() => {
+    const numbers: number[] = [];
+    const invalid: string[] = [];
+    const duplicates: number[] = [];
+    for (const raw of this.manualSectors().split(',')) {
+      const token = raw.trim();
+      if (!token) continue;
+      const value = Number(token);
+      if (!Number.isInteger(value) || value < 1) {
+        invalid.push(token);
+      } else if (numbers.includes(value)) {
+        if (!duplicates.includes(value)) duplicates.push(value);
+      } else {
+        numbers.push(value);
+      }
     }
-    return this.manualSectors()
-      .split(',')
-      .map((value) => Number(value.trim()))
-      .filter((value) => Number.isInteger(value) && value > 0);
+    return { numbers, invalid, duplicates };
   });
 
-  readonly canCreate = computed(
-    () =>
-      this.name().trim().length > 0 &&
-      this.sectorNumbers().length >= 1 &&
-      this.sectorNumbers().length <= 3,
+  readonly sectorNumbers = computed(() => {
+    if (this.showSpotSelect()) {
+      const index = this.spotIndex();
+      return index !== null ? (this.data.spots[index] ?? []) : [];
+    }
+    return this.manualParsing().numbers;
+  });
+
+  readonly nameError = computed(() =>
+    this.name().trim().length === 0 ? 'Le nom du joueur est requis.' : null,
   );
+
+  readonly sectorError = computed<string | null>(() => {
+    if (!this.showSpotSelect()) {
+      const { invalid, duplicates } = this.manualParsing();
+      if (invalid.length > 0) {
+        return `Secteurs invalides : ${invalid.join(', ')} (numéros entiers positifs requis).`;
+      }
+      if (duplicates.length > 0) {
+        return `Secteur(s) en double : ${duplicates.join(', ')}.`;
+      }
+    }
+    const count = this.sectorNumbers().length;
+    if (count === 0) return 'Choisissez 1 à 3 secteurs de départ.';
+    if (count > 3) return 'Maximum 3 secteurs de départ.';
+    return null;
+  });
+
+  readonly canCreate = computed(() => this.nameError() === null && this.sectorError() === null);
 
   private firstAvailableSpot(): number | null {
     const index = this.data.spots.findIndex((spot) => !this.spotBlocked(spot));

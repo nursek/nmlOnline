@@ -20,6 +20,9 @@
       Défensif
     </mat-checkbox>
   </div>
+  @if (!canSubmit() && !busy()) {
+    <p class="hint warn" role="alert">Cochez au moins une catégorie à équiper.</p>
+  }
 
   @if (firearm() && firearmStacks().length > 0) {
     <p class="subtitle">Armes à feu à distribuer</p>

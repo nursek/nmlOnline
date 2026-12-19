@@ -35,6 +35,9 @@ export interface CachePickerDialogResult {
           <mat-radio-button [value]="cache.id" [disabled]="!canHost(cache)">
             Cache {{ index + 1 }} — {{ sectorLabel(cache) }} ·
             {{ cache.availableCapacity }} place(s) libre(s)
+            @if (!canHost(cache)) {
+              <span class="unavailable"> · capacité insuffisante</span>
+            }
           </mat-radio-button>
         }
       </mat-radio-group>
@@ -77,6 +80,10 @@ export interface CachePickerDialogResult {
       .empty {
         color: var(--danger);
         font-size: 0.85rem;
+      }
+      .unavailable {
+        color: var(--danger);
+        font-size: 0.78rem;
       }
     `,
   ],

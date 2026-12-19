@@ -137,6 +137,9 @@
                 </button>
               }
             </div>
+            @if (characterError(); as error) {
+              <p class="form-error" role="alert">{{ error }}</p>
+            }
           </section>
         </div>
       </mat-tab>
@@ -156,11 +159,19 @@
                   (input)="money.set(+$any($event.target).value)"
                 />
               </mat-form-field>
-              <button mat-flat-button color="primary" (click)="applyMoney()" [disabled]="busy()">
+              <button
+                mat-flat-button
+                color="primary"
+                (click)="applyMoney()"
+                [disabled]="busy() || moneyError() !== null"
+              >
                 <mat-icon>save</mat-icon>
                 Définir
               </button>
             </div>
+            @if (moneyError(); as error) {
+              <p class="form-error" role="alert">{{ error }}</p>
+            }
           </section>
 
           <section class="block">
@@ -437,6 +448,13 @@
                 Ajouter
               </button>
             </div>
+            <p class="form-hint">
+              Maximum 2 classes : la deuxième est réservée aux unités non LARBIN/VOYOU avec au moins
+              5 d'expérience.
+            </p>
+            @if (unitClassNotice(); as notice) {
+              <p class="form-hint" role="status">{{ notice }}</p>
+            }
           </section>
         </div>
       </mat-tab>
@@ -672,7 +690,9 @@
                           ) {
                             <div class="line">
                               <span class="line-name">{{ stack.equipment.name }}</span>
-                              <span class="line-qty">{{ stack.available }}/{{ stack.quantity }}</span>
+                              <span class="line-qty"
+                                >{{ stack.available }}/{{ stack.quantity }}</span
+                              >
                               @if (stack.available > 0) {
                                 <mat-form-field appearance="outline" class="qty-field">
                                   <mat-label>Qté</mat-label>

@@ -126,6 +126,18 @@
   color: shared.$text-muted;
 }
 
+.form-error {
+  margin: 6px 0 0;
+  color: var(--danger);
+  font-size: 0.8rem;
+}
+
+.form-hint {
+  margin: 4px 0 0;
+  color: shared.$text-muted;
+  font-size: 0.8rem;
+}
+
 .loading {
   display: flex;
   justify-content: center;

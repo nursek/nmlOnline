@@ -252,7 +252,7 @@
           color="accent"
           (click)="onNavigateToTurn()"
           [disabled]="!canNavigate()"
-          matTooltip="Fixe le compteur du tour sans résoudre les mouvements (dev)"
+          [matTooltip]="navigateHint()"
         >
           @if (navigating()) {
             <mat-spinner diameter="20"></mat-spinner>
@@ -262,6 +262,9 @@
           Naviguer
         </button>
       </div>
+      @if (targetTurnError(); as error) {
+        <p class="field-error" role="alert">{{ error }}</p>
+      }
     }
   </div>
 
@@ -610,7 +613,7 @@
         color="accent"
         (click)="onAdvanceHop()"
         [disabled]="busy() || !state()?.canAdvance"
-        matTooltip="Avance les unités d'un secteur et détecte les nouveaux conflits"
+        [matTooltip]="advanceHint()"
       >
         @if (busy()) {
           <mat-spinner diameter="20"></mat-spinner>
@@ -624,7 +627,7 @@
         color="primary"
         (click)="onFinalize()"
         [disabled]="busy() || !state()?.canFinalize"
-        matTooltip="Marque les ordres résolus et incrémente le tour"
+        [matTooltip]="finalizeHint()"
       >
         <mat-icon>check_circle</mat-icon>
         Finaliser le tour
@@ -664,6 +667,11 @@
         color="primary"
         [matMenuTriggerFor]="archiveMenu"
         [disabled]="archiveLoading() || !archiveTurn()"
+        [matTooltip]="
+          archiveTurn() === null
+            ? (archiveTurnError() ?? 'Saisissez un tour valide')
+            : 'Télécharger les archives de ce tour'
+        "
       >
         @if (archiveLoading()) {
           <mat-spinner diameter="20"></mat-spinner>
@@ -682,6 +690,9 @@
           Journal texte (.log)
         </button>
       </mat-menu>
+      @if (archiveTurnError(); as error) {
+        <p class="field-error" role="alert">{{ error }}</p>
+      }
     </div>
     <p class="hint">
       Journal complet archivé à la finalisation : batailles et journaux, captures, éliminés et

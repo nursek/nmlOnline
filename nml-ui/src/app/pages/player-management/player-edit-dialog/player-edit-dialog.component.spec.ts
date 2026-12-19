@@ -83,10 +83,20 @@ describe('PlayerEditDialogComponent — mutations admin', () => {
   it('refuse un montant négatif sans appel API', async () => {
     const page = component();
     page.money.set(-1);
+    expect(page.moneyError()).not.toBeNull();
 
     await page.applyMoney();
 
     expect(api.adminSetMoney).not.toHaveBeenCalled();
+  });
+
+  it('signale un personnage incomplet ou des statistiques négatives', () => {
+    const page = component();
+    page.characterName.set('Héros');
+    page.characterAttack.set(-1);
+
+    expect(page.characterError()).toContain('statistiques');
+    expect(page.validCharacter()).toBe(false);
   });
 
   it('met à jour l’argent via la mutation admin', async () => {
@@ -195,7 +205,10 @@ describe('PlayerEditDialogComponent — mutations admin', () => {
     const page = component();
     page.characterName.set('Héros');
     await page.saveCharacter();
-    expect(api.adminUpdateCharacter).toHaveBeenCalledWith(1, expect.objectContaining({ name: 'Héros' }));
+    expect(api.adminUpdateCharacter).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ name: 'Héros' }),
+    );
 
     await page.deleteCharacter();
     expect(api.adminDeleteCharacter).toHaveBeenCalledWith(1);
@@ -207,7 +220,12 @@ describe('PlayerEditDialogComponent — mutations admin', () => {
     });
     const page = component();
 
-    page.openVehicleCrew({ id: 7, displayName: 'VTT', sectorNumber: 5, isDestroyed: false } as never);
+    page.openVehicleCrew({
+      id: 7,
+      displayName: 'VTT',
+      sectorNumber: 5,
+      isDestroyed: false,
+    } as never);
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(api.adminSetVehicleCrew).toHaveBeenCalledWith(1, 7, 2, [3]);
@@ -221,10 +239,13 @@ describe('PlayerEditDialogComponent — mutations admin', () => {
 
     expect(api.adminAddCacheEquipment).toHaveBeenCalledWith(1, 30, 'Fusil', 1);
 
-    await page.removeCacheEquipment(cache as never, {
-      equipment: { name: 'Fusil' },
-      available: 2,
-    } as never);
+    await page.removeCacheEquipment(
+      cache as never,
+      {
+        equipment: { name: 'Fusil' },
+        available: 2,
+      } as never,
+    );
     expect(api.adminRemoveCacheEquipment).toHaveBeenCalledWith(1, 30, 'Fusil', 1);
   });
 

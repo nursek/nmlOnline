@@ -15,6 +15,11 @@
     } @else if (!available()) {
       <p class="rankings-empty">Les classements sont disponibles à partir du tour 2.</p>
     } @else {
+      @if (editingPlayerId() !== null) {
+        <p class="rankings-empty">
+          Édition d'un indice en cours : enregistrez ou annulez pour en modifier un autre.
+        </p>
+      }
       <div class="rankings-grid">
         <section class="ranking" aria-label="Classement militaire">
           <h3><mat-icon>military_tech</mat-icon> Militaire</h3>
@@ -42,6 +47,12 @@
                       type="button"
                       class="edit-icon-btn"
                       (click)="startEdit(entry)"
+                      [disabled]="editingPlayerId() !== null"
+                      [attr.title]="
+                        editingPlayerId() !== null
+                          ? 'Terminez l’édition en cours pour modifier un autre indice'
+                          : 'Modifier l’indice'
+                      "
                       [attr.aria-label]="
                         entry.comment ? 'Modifier l’indice' : 'Ajouter un indice pour ce joueur'
                       "

@@ -47,6 +47,7 @@ describe('StartingSectorsDialogComponent', () => {
     expect(page.ownerLabel(page.sectors()[2])).toBe('nursek');
     expect(page.blocked(page.sectors()[2])).toBe(true);
     expect(page.blocked(page.sectors()[0])).toBe(false);
+    expect(page.spotOwnerLabel([2, 3])).toBe(' : nursek');
   });
 
   it('sélectionne un spot libre et refuse un spot occupé', () => {
@@ -61,15 +62,22 @@ describe('StartingSectorsDialogComponent', () => {
     expect(page.spotBlocked([1, 2])).toBe(false);
   });
 
-  it('limite la sélection à trois secteurs', () => {
+  it('signale explicitement au-delà de trois secteurs et bloque l’enregistrement', () => {
     const page = component();
     page.toggle(2, true);
     page.toggle(3, true);
     page.toggle(4, true);
-    expect(page.selected().size).toBe(3);
+    expect(page.selected().size).toBe(4);
+    expect(page.tooMany()).toBe(true);
+
+    page.save();
+    expect(dialogRef.close).not.toHaveBeenCalled();
 
     page.toggle(2, false);
     expect(page.selected().has(2)).toBe(false);
+    expect(page.tooMany()).toBe(false);
+    page.save();
+    expect(dialogRef.close).toHaveBeenCalledWith([1, 3, 4]);
   });
 
   it('enregistre la sélection ou annule', () => {

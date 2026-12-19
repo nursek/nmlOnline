@@ -9,7 +9,13 @@
   </p>
 
   <div class="quantity-row">
-    <button mat-icon-button type="button" (click)="decrease()" aria-label="Diminuer">
+    <button
+      mat-icon-button
+      type="button"
+      (click)="decrease()"
+      [disabled]="quantity() <= 1"
+      aria-label="Diminuer"
+    >
       <mat-icon>remove</mat-icon>
     </button>
     <mat-form-field appearance="outline">
@@ -23,13 +29,22 @@
         (input)="onInput($event)"
       />
     </mat-form-field>
-    <button mat-icon-button type="button" (click)="increase()" aria-label="Augmenter">
+    <button
+      mat-icon-button
+      type="button"
+      (click)="increase()"
+      [disabled]="quantity() >= maxQuantity()"
+      aria-label="Augmenter"
+    >
       <mat-icon>add</mat-icon>
     </button>
     <button mat-button type="button" (click)="setMax()">Max ({{ maxQuantity() }})</button>
   </div>
 
-  <p class="available">Disponible : {{ data.stack.available }} / {{ data.stack.quantity }}</p>
+  <p class="available">
+    Disponible : {{ data.stack.available }} / {{ data.stack.quantity }} · maximum
+    {{ maxQuantity() }}
+  </p>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">

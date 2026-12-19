@@ -20,7 +20,11 @@
             mat-icon-button
             color="warn"
             [disabled]="stack.available <= 0"
-            matTooltip="Se débarrasser définitivement de cet équipement"
+            [matTooltip]="
+              stack.available > 0
+                ? 'Se débarrasser définitivement de cet équipement'
+                : 'Aucun exemplaire disponible (tous équipés)'
+            "
             (click)="openDiscard(stack)"
           >
             <mat-icon>delete_forever</mat-icon>

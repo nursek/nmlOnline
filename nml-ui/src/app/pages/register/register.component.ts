@@ -12,6 +12,7 @@ import { ApiService } from '../../services/api.service';
 import { RegistrationMode } from '../../models';
 import { SigilComponent } from '../../shared/sigil/sigil.component';
 import { ThemeToggleComponent } from '../../shared/theme-toggle/theme-toggle.component';
+import { httpErrorMessage } from '../../core/http-error.interceptor';
 
 @Component({
   selector: 'app-register',
@@ -59,6 +60,7 @@ export class RegisterComponent {
   readonly error = this.auth.error;
 
   readonly mode = signal<RegistrationMode | null>(null);
+  readonly modeError = signal<string | null>(null);
   readonly username = signal('');
   readonly password = signal('');
   readonly confirmPassword = signal('');
@@ -96,11 +98,19 @@ export class RegisterComponent {
   }
 
   private async loadMode(): Promise<void> {
+    this.modeError.set(null);
     try {
       this.mode.set(await firstValueFrom(this.api.getRegistrationMode()));
-    } catch {
-      this.mode.set({ enabled: false, inviteRequired: true });
+    } catch (error) {
+      this.mode.set(null);
+      this.modeError.set(
+        httpErrorMessage(error, "Impossible de vérifier l'accès aux inscriptions"),
+      );
     }
+  }
+
+  retryMode(): void {
+    void this.loadMode();
   }
 
   async onSubmit(event: Event): Promise<void> {

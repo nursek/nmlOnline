@@ -296,6 +296,7 @@ export class PreparationPanelComponent {
     const remaining = this.unclassifiedUnits().length;
     const quantity = Math.max(1, Math.min(this.unitQuantity(), remaining));
     if (sector === null || remaining === 0) return;
+    this.unitQuantity.set(quantity);
     const done = await this.run(
       () =>
         firstValueFrom(this.api.distributePreparationUnits(sector, quantity, [this.unitClass()])),
@@ -306,6 +307,15 @@ export class PreparationPanelComponent {
       const left = remaining - quantity;
       this.unitQuantity.set(left > 0 ? Math.min(quantity, left) : 1);
     }
+  }
+
+  onUnitQuantityInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const max = Math.max(1, this.unclassifiedUnits().length);
+    const raw = Number(input.value);
+    const quantity = Number.isFinite(raw) ? Math.max(1, Math.min(max, Math.trunc(raw))) : 1;
+    this.unitQuantity.set(quantity);
+    input.value = String(quantity);
   }
 
   private async run(action: () => Promise<unknown>, success: string): Promise<boolean> {

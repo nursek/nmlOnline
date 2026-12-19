@@ -165,6 +165,29 @@ export class PlayerEditDialogComponent {
 
   readonly money = signal<number | null>(null);
   readonly moneyValue = computed(() => this.money() ?? this.player()?.stats.money ?? 0);
+  readonly moneyError = computed(() =>
+    Number.isFinite(this.moneyValue()) && this.moneyValue() >= 0
+      ? null
+      : 'Le montant doit être un nombre positif ou nul.',
+  );
+
+  readonly characterError = computed<string | null>(() => {
+    const name = this.characterName().trim();
+    if (name.length === 0) return 'Le nom du personnage est requis.';
+    if (name.length > 100) return 'Le nom du personnage est limité à 100 caractères.';
+    const stats = [
+      this.characterAttack(),
+      this.characterDefense(),
+      this.characterPdf(),
+      this.characterPdc(),
+      this.characterArmor(),
+      this.characterEvasion(),
+    ];
+    if (stats.some((stat) => !Number.isFinite(stat) || stat < 0)) {
+      return 'Les statistiques doivent être des nombres positifs ou nuls.';
+    }
+    return null;
+  });
 
   readonly resourceName = linkedSignal(() => this.resourceCatalog()[0]?.name ?? '');
   readonly resourceQuantity = signal(1);
@@ -179,6 +202,7 @@ export class PlayerEditDialogComponent {
     const first = this.unitClassCatalog()[0]?.name;
     return first ? [first] : [];
   });
+  readonly unitClassNotice = signal<string | null>(null);
   readonly selectedAddUnitType = computed(
     () => this.unitTypes().find((type) => type.name === this.unitType()) ?? null,
   );
@@ -291,6 +315,11 @@ export class PlayerEditDialogComponent {
     this.unitType.set(name);
     if (!this.canAddSecondClassToNewUnit() && this.unitClasses().length > 1) {
       this.unitClasses.set(this.unitClasses().slice(0, 1));
+      this.unitClassNotice.set(
+        `Le type ${name} n'accepte qu'une classe : la deuxième classe a été retirée.`,
+      );
+    } else {
+      this.unitClassNotice.set(null);
     }
   }
 
@@ -820,16 +849,7 @@ export class PlayerEditDialogComponent {
   }
 
   validCharacter(): boolean {
-    const name = this.characterName().trim();
-    if (name.length === 0 || name.length > 100) return false;
-    return [
-      this.characterAttack(),
-      this.characterDefense(),
-      this.characterPdf(),
-      this.characterPdc(),
-      this.characterArmor(),
-      this.characterEvasion(),
-    ].every((stat) => Number.isFinite(stat) && stat >= 0);
+    return this.characterError() === null;
   }
 
   private clampQuantity(value: number, max: number): number {

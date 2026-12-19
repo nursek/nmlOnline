@@ -119,11 +119,15 @@ export class UnitMovementDialogComponent {
   }
 
   onMapSectorClick(sectorNumber: number): void {
-    if (
-      this.busy() ||
-      this.pendingOrdersForUnit().length > 0 ||
-      this.pendingSniperOrdersForUnit().length > 0
-    ) {
+    if (this.busy()) {
+      return;
+    }
+    if (this.pendingOrdersForUnit().length > 0 || this.pendingSniperOrdersForUnit().length > 0) {
+      this.snackBar.open(
+        "Un ordre est déjà en attente pour cette unité : annulez-le avant d'en créer un autre.",
+        'Fermer',
+        { duration: 4000 },
+      );
       return;
     }
     const result = routeAfterSectorClick(
@@ -191,6 +195,22 @@ export class UnitMovementDialogComponent {
       this.routePicker()?.reset();
       this.route.set([]);
       this.snackBar.open('Ordre annulé', 'OK', { duration: 2500 });
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async cancelSniperOrder(orderId: number): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try {
+      const ok = await this.sniperState.cancelOrder(orderId);
+      if (!ok) {
+        const error = this.sniperState.error();
+        if (error) this.snackBar.open(error, 'Fermer', { duration: 5000 });
+        return;
+      }
+      this.snackBar.open('Ordre sniper annulé', 'OK', { duration: 2500 });
     } finally {
       this.busy.set(false);
     }

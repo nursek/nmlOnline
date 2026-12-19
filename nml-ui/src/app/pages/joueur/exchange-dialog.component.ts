@@ -80,21 +80,29 @@ export class ExchangeDialogComponent {
   readonly resourceName = signal<string | null>(null);
   readonly resourceQuantity = signal(1);
   readonly items = signal<ExchangeOfferItem[]>([]);
+  readonly moneyLimited = signal(false);
 
   readonly selectedResource = computed(
     () => this.data.resources.find((resource) => resource.name === this.resourceName()) ?? null,
   );
-  readonly canAdd = computed(() => {
+  readonly resourceError = computed<string | null>(() => {
     const name = this.resourceName();
+    if (name == null) return null;
     const selected = this.selectedResource();
-    return (
-      name != null &&
-      selected != null &&
-      this.resourceQuantity() >= 1 &&
-      this.resourceQuantity() <= selected.quantity &&
-      !this.items().some((item) => item.resourceName === name)
-    );
+    if (selected == null) return 'Ressource indisponible.';
+    if (this.items().some((item) => item.resourceName === name)) {
+      return "Cette ressource est déjà ajoutée à l'offre.";
+    }
+    const quantity = this.resourceQuantity();
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      return 'La quantité doit être un entier supérieur ou égal à 1.';
+    }
+    if (quantity > selected.quantity) {
+      return `Stock disponible : ${selected.quantity}.`;
+    }
+    return null;
   });
+  readonly canAdd = computed(() => this.resourceName() != null && this.resourceError() === null);
   readonly canSubmit = computed(
     () =>
       this.receiverId() != null &&
@@ -108,14 +116,21 @@ export class ExchangeDialogComponent {
   }
 
   setMoney(event: Event): void {
-    const value = Number((event.target as HTMLInputElement).value);
+    const input = event.target as HTMLInputElement;
+    const value = Number(input.value);
     const capped = Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0;
-    this.money.set(Math.min(capped, Math.max(0, Math.trunc(this.data.transferableMoney))));
+    const clamped = Math.min(capped, Math.max(0, Math.trunc(this.data.transferableMoney)));
+    this.money.set(clamped);
+    this.moneyLimited.set(Number.isFinite(value) && (clamped !== value || value < 0));
+    input.value = String(clamped);
   }
 
   setResourceQuantity(event: Event): void {
-    const value = Number((event.target as HTMLInputElement).value);
-    this.resourceQuantity.set(Number.isFinite(value) && value > 0 ? Math.trunc(value) : 1);
+    const input = event.target as HTMLInputElement;
+    const parsed = Number(input.value);
+    const value = Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : 1;
+    this.resourceQuantity.set(value);
+    input.value = String(value);
   }
 
   addItem(): void {

@@ -50,6 +50,11 @@ export interface UserPickerData {
       @if (error(); as message) {
         <p class="error">{{ message }}</p>
       }
+      @if ((data.excludeUserIds?.length ?? 0) > 0 || (data.excludeRoles?.length ?? 0) > 0) {
+        <p class="empty">
+          Certains comptes sont masqués : déjà reliés, déjà MJ ou administrateurs.
+        </p>
+      }
       @if (loading()) {
         <div class="center"><mat-spinner diameter="28"></mat-spinner></div>
       } @else if (results().length === 0) {

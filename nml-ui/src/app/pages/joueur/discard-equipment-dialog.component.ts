@@ -48,7 +48,9 @@ export class DiscardEquipmentDialogComponent {
   }
 
   onInput(event: Event): void {
-    this.setQuantity(Number((event.target as HTMLInputElement).value));
+    const input = event.target as HTMLInputElement;
+    this.setQuantity(Number(input.value));
+    input.value = String(this.quantity());
   }
 
   private setQuantity(value: number): void {

@@ -6,8 +6,9 @@
     </div>
     <p class="section-subtitle">
       Chaque territoire rapporte soit son revenu en argent, soit 1 unité de sa ressource. Un secteur
-      non récolté verse automatiquement son revenu en argent au début de la résolution du tour, avant
-      les combats et les déplacements. La récolte manuelle se ferme alors jusqu'au tour suivant.
+      non récolté verse automatiquement son revenu en argent au début de la résolution du tour,
+      avant les combats et les déplacements. La récolte manuelle se ferme alors jusqu'au tour
+      suivant.
     </p>
 
     @if (states().length === 0) {
@@ -31,6 +32,11 @@
             mat-stroked-button
             color="primary"
             [disabled]="loading() || pendingWithResource().length === 0"
+            [matTooltip]="
+              pendingWithResource().length === 0
+                ? 'Aucun secteur à ressource à récolter'
+                : 'Créditer 1 unité de ressource sur chaque secteur'
+            "
             (click)="harvestAll('HARVEST_RESOURCE')"
           >
             <mat-icon>diamond</mat-icon>
@@ -101,16 +107,20 @@
                   <mat-icon>paid</mat-icon>
                   {{ state.money | number: '1.0-0' }} ₡
                 </button>
-                <button
-                  mat-stroked-button
-                  color="primary"
-                  [disabled]="loading() || !state.resource"
-                  matTooltip="Créditer 1 unité de la ressource du secteur"
-                  (click)="harvestOne(state, 'HARVEST_RESOURCE')"
-                >
-                  <mat-icon>diamond</mat-icon>
-                  {{ state.resource ?? 'Ressource' }}
-                </button>
+                @if (state.resource) {
+                  <button
+                    mat-stroked-button
+                    color="primary"
+                    [disabled]="loading()"
+                    matTooltip="Créditer 1 unité de la ressource du secteur"
+                    (click)="harvestOne(state, 'HARVEST_RESOURCE')"
+                  >
+                    <mat-icon>diamond</mat-icon>
+                    {{ state.resource }}
+                  </button>
+                } @else {
+                  <span class="harvest-result">Aucune ressource</span>
+                }
               </div>
             }
           </li>

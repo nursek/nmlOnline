@@ -13,13 +13,13 @@
     <div class="dialog-error">{{ message }}</div>
   }
 
-  @if (data.startingMoneyRemaining > 0) {
-    <p class="hint">
+  <p class="hint">
+    Montant transférable : {{ data.transferableMoney | number: '1.0-0' }} ₡.
+    @if (data.startingMoneyRemaining > 0) {
       Dotation de départ non transférable :
-      {{ data.startingMoneyRemaining | number: '1.0-0' }} ₡. Montant transférable :
-      {{ data.transferableMoney | number: '1.0-0' }} ₡.
-    </p>
-  }
+      {{ data.startingMoneyRemaining | number: '1.0-0' }} ₡.
+    }
+  </p>
 
   <h3>Nouvelle offre</h3>
   <div class="form-row">
@@ -44,6 +44,11 @@
       />
     </mat-form-field>
   </div>
+  @if (moneyLimited()) {
+    <p class="dialog-error" role="alert">
+      Montant limité au transférable : {{ data.transferableMoney | number: '1.0-0' }} ₡.
+    </p>
+  }
 
   <div class="form-row form-row--resource">
     <mat-form-field appearance="outline">
@@ -80,6 +85,9 @@
       Ajouter
     </button>
   </div>
+  @if (resourceError(); as message) {
+    <p class="dialog-error" role="alert">{{ message }}</p>
+  }
 
   @if (items().length > 0) {
     <div class="item-chips">
@@ -160,6 +168,16 @@
         </div>
       </div>
     }
+  }
+  @if (!canSubmit() && !saving()) {
+    <p class="hint" role="status">
+      @if (receiverId() === null) {
+        Choisissez un destinataire.
+      }
+      @if (money() === 0 && items().length === 0) {
+        Ajoutez un montant ou au moins une ressource.
+      }
+    </p>
   }
 </mat-dialog-content>
 

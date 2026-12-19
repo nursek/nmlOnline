@@ -33,6 +33,7 @@ describe('UnitSlotPickerComponent', () => {
   const playerService = {
     player,
     assignUnitEquipment: jest.fn().mockResolvedValue(unit),
+    error: signal<string | null>(null),
   };
   const snackBar = { open: jest.fn() };
   const dialogRef = { close: jest.fn() };
@@ -79,7 +80,10 @@ describe('UnitSlotPickerComponent', () => {
     } as unknown as Player);
     TestBed.configureTestingModule({
       providers: [
-        { provide: PlayerService, useValue: { player: fullPlayer, assignUnitEquipment: jest.fn() } },
+        {
+          provide: PlayerService,
+          useValue: { player: fullPlayer, assignUnitEquipment: jest.fn() },
+        },
         { provide: MatSnackBar, useValue: snackBar },
         { provide: MatDialogRef, useValue: dialogRef },
         {
@@ -112,6 +116,9 @@ describe('UnitSlotPickerComponent', () => {
     await page.equip(melee('Épée').equipment as Equipment);
 
     expect(dialogRef.close).not.toHaveBeenCalled();
+    expect(snackBar.open).toHaveBeenCalledWith('Équipement impossible', 'Fermer', {
+      duration: 5000,
+    });
   });
 
   it('ferme sans équiper', () => {

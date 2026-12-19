@@ -8,7 +8,8 @@
 
 <mat-dialog-content class="alliance-dialog">
   <p class="subtitle">
-    Alliances bilatérales : plusieurs possibles, non transitives. Elles sont annoncées publiquement au tour suivant.
+    Alliances bilatérales : plusieurs possibles, non transitives. Elles sont annoncées publiquement
+    au tour suivant.
   </p>
 
   @if (loading()) {
@@ -62,7 +63,11 @@
                   <mat-icon>handshake</mat-icon>
                   Rupture amiable
                 </button>
-                <button mat-flat-button color="warn" (click)="betray(alliance.id, alliance.allyName)">
+                <button
+                  mat-flat-button
+                  color="warn"
+                  (click)="betray(alliance.id, alliance.allyName)"
+                >
                   <mat-icon>local_fire_department</mat-icon>
                   Trahir
                 </button>
@@ -85,10 +90,14 @@
             <span class="proposal-label">
               <mat-icon>{{ proposal.kind === 'RUPTURE' ? 'handshake' : 'add' }}</mat-icon>
               {{ proposal.fromPlayerName }}
-              {{ proposal.kind === 'RUPTURE' ? 'propose une rupture amiable' : "propose une alliance" }}
+              {{
+                proposal.kind === 'RUPTURE' ? 'propose une rupture amiable' : 'propose une alliance'
+              }}
             </span>
             <div class="proposal-actions">
-              <button mat-flat-button color="primary" (click)="accept(proposal.id)">Accepter</button>
+              <button mat-flat-button color="primary" (click)="accept(proposal.id)">
+                Accepter
+              </button>
               <button mat-button (click)="decline(proposal.id)">Refuser</button>
             </div>
           </div>
@@ -103,8 +112,9 @@
           <div class="proposal-row">
             <span class="proposal-label">
               <mat-icon>{{ proposal.kind === 'RUPTURE' ? 'handshake' : 'add' }}</mat-icon>
-              À {{ proposal.toPlayerName }}
-              ({{ proposal.kind === 'RUPTURE' ? 'rupture amiable' : 'alliance' }})
+              À {{ proposal.toPlayerName }} ({{
+                proposal.kind === 'RUPTURE' ? 'rupture amiable' : 'alliance'
+              }})
             </span>
             <button mat-button (click)="withdraw(proposal.id)">Retirer</button>
           </div>
@@ -112,6 +122,13 @@
       }
 
       <h3>Proposer une alliance</h3>
+      @if (playersError(); as playersErrorMessage) {
+        <div class="warning-banner" role="alert">
+          <mat-icon>warning</mat-icon>
+          <span>{{ playersErrorMessage }}</span>
+          <button mat-button type="button" (click)="loadPlayers()">Réessayer</button>
+        </div>
+      }
       <div class="propose-form">
         <mat-form-field appearance="outline">
           <mat-label>Joueur</mat-label>
