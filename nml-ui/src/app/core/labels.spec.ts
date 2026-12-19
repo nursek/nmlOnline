@@ -8,7 +8,7 @@ describe('labels (libellés FR)', () => {
   });
 
   it("traduit les classes d'unité connues", () => {
-    expect(unitClassLabel('PILOTE_DESTRUCTEUR')).toBe('Pilote destructeur');
+    expect(unitClassLabel('PILOTE_DESTRUCTEUR')).toBe('Pilote Destructeur');
     expect(unitClassLabel('LEGER')).toBe('Léger');
     expect(unitClassLabel('SNIPER')).toBe('Sniper');
   });

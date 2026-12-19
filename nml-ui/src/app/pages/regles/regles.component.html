@@ -58,10 +58,6 @@
       <div class="toc-actions">
         <button mat-stroked-button class="readonly-allow" type="button" (click)="toutDeplier()">Tout déplier</button>
         <button mat-stroked-button class="readonly-allow" type="button" (click)="toutReplier()">Tout replier</button>
-        <a mat-stroked-button class="toc-page" routerLink="/regles/tir-a-distance">
-          <mat-icon>gps_fixed</mat-icon>
-          Page Tir à distance
-        </a>
       </div>
     </aside>
 
@@ -275,13 +271,117 @@
           <p class="text">
             <strong>Sniper.</strong> Un sniper combat à distance : un seul jet de
             <strong>HIT</strong>, tir de précision, surveillance, tir de soutien pendant un combat
-            au sol, tir isolé, impasse à trois camps et contre-tir. Le détail complet (valeurs,
-            cibles, expérience et blessures) est sur la page dédiée.
+            au sol, tir isolé, impasse à trois camps et contre-tir. Le détail est dans la section
+            <strong>Tir à distance</strong>.
           </p>
-          <a mat-stroked-button routerLink="/regles/tir-a-distance">
-            <mat-icon>gps_fixed</mat-icon>
-            Voir la page « Tir à distance »
-          </a>
+        </mat-expansion-panel>
+
+        <mat-expansion-panel id="tir-a-distance" class="rule-panel">
+          <mat-expansion-panel-header>
+            <mat-panel-title><mat-icon>gps_fixed</mat-icon>Tir à distance</mat-panel-title>
+          </mat-expansion-panel-header>
+          <p class="text">
+            Seule une unité de classe <strong>Sniper</strong> peut tirer à distance, sur un
+            <strong>secteur adjacent</strong>. Un seul ordre par tour, incompatible avec un
+            déplacement ou un embarquement : un sniper qui s'est déplacé ne tire pas. Le secteur
+            visé détermine l'action : <strong>Tir de précision</strong> s'il est neutre ou ennemi,
+            <strong>Surveillance</strong> s'il appartient au joueur ou à un allié. Attaqué sur
+            place, le sniper annule son tir pour se défendre au contact.
+          </p>
+          <p class="text">
+            Le tir se résout par un unique jet de <strong>HIT</strong> de 1 à 100 contre la première
+            cible : il rate si le dé est inférieur ou égal au malus, touche au-delà. Une cible
+            touchée subit toute la PdF, sans jet d'esquive séparé ; l'armure puis la défense
+            absorbent les dégâts, le surplus enchaîne sur la cible suivante.
+          </p>
+          <div class="table-wrap">
+            <table class="rules-table">
+              <thead>
+                <tr>
+                  <th>Cible</th>
+                  <th>Malus de HIT</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>LARBIN</strong></td>
+                  <td>20</td>
+                </tr>
+                <tr>
+                  <td><strong>VOYOU</strong></td>
+                  <td>35</td>
+                </tr>
+                <tr>
+                  <td><strong>MALFRAT</strong></td>
+                  <td>50</td>
+                </tr>
+                <tr>
+                  <td><strong>BRUTE</strong></td>
+                  <td>65</td>
+                </tr>
+                <tr>
+                  <td><strong>Véhicule terrestre</strong></td>
+                  <td>25</td>
+                </tr>
+                <tr>
+                  <td><strong>Bâtiment (dont Banque, Cache et QG)</strong></td>
+                  <td>0</td>
+                </tr>
+                <tr>
+                  <td><strong>Personnage</strong></td>
+                  <td>35</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="text">
+            Les armes de sniper réduisent ce malus à plat (Fusil de sniper lourd −10, Fusil de
+            sniper de combat −15, sans descendre sous 0) ; le Gilet de camouflage optique l'augmente
+            de 15 contre son porteur. Contre un véhicule aérien, le dé doit être inférieur ou égal à
+            la chance de toucher selon l'expérience du tireur : LARBIN 10 %, VOYOU 25 %, MALFRAT
+            40 %, BRUTE 65 %.
+          </p>
+          <p class="text">
+            Ordre de ciblage : unités (de la moins expérimentée à la plus puissante), véhicules,
+            bâtiments (Banque, Cache, QG), personnages. Un tir ne capture jamais de secteur ; un QG
+            peut être détruit, jamais capturé, et sa destruction n'élimine pas son propriétaire. Un
+            personnage tué par un tir élimine son joueur.
+          </p>
+          <ul class="rule-list">
+            <li>
+              <strong>Tir de précision</strong> — secteur neutre ou ennemi. Sans combat au sol, la
+              salve frappe les entités hostiles : c'est le <strong>tir isolé</strong>, sans riposte
+              au contact.
+            </li>
+            <li>
+              <strong>Surveillance</strong> — secteur du joueur ou d'un allié attaqué : le sniper
+              rejoint la phase PdF défenseuse, sans être ciblable ni compter dans la capture.
+            </li>
+            <li>
+              <strong>Tir de soutien</strong> — combat au sol sur le secteur visé : la salve rejoint
+              la PdF de son camp ; les pertes comptent, mais le sniper n'est pas ciblable et ne
+              capture pas.
+            </li>
+            <li>
+              <strong>Contre-tir</strong> — un sniper sans ordre ce tour, dont le secteur n'est pas
+              engagé et qui n'a pas déjà contre-tiré, riposte sur les unités qui ont tiré : même jet
+              de HIT, toute la PdF, une fois par tour et sans chaîne.
+            </li>
+          </ul>
+          <p class="text">
+            Un sniper pris pour cible et qui survit gagne <strong>1 Exp</strong> ; celui qui tire et
+            survit à un contre-tir gagne aussi <strong>1 Exp</strong>, plafonné à 1 par tour. Son
+            propre tir ne lui rapporte rien. Une infanterie qui survit à un tir isolé ou à un
+            contre-tir avec une défense entamée devient blessée en fin de tour.
+          </p>
+          <div class="callout">
+            <mat-icon>info</mat-icon>
+            <p>
+              Un ordre de tir est annulé si le sniper est détruit, absent, déplacé ou embarqué, ou si
+              son secteur est engagé au moment de la résolution. Pour plus de clarifications,
+              demander au MJ.
+            </p>
+          </div>
         </mat-expansion-panel>
 
         <mat-expansion-panel id="recrutement" class="rule-panel">
@@ -407,8 +507,8 @@
           <ul class="rule-list">
             <li>
               <strong>Pilote obligatoire</strong> — le pilote est votre personnage ou une unité de
-              classe PILOTE_DESTRUCTEUR ; sans pilote, le véhicule ne peut pas bouger, et un pilote
-              ne peut conduire qu'un seul véhicule.
+              classe <strong>Pilote Destructeur</strong> ; sans pilote, le véhicule ne peut pas
+              bouger, et un pilote ne peut conduire qu'un seul véhicule.
             </li>
             <li>
               <strong>Réservé au propriétaire</strong> — l'équipage est choisi parmi vos entités
@@ -418,9 +518,9 @@
             <li>
               <strong>Combat</strong> — un véhicule non détruit participe aux affrontements du
               secteur : il tire sa PdF pendant la phase PdF et peut être ciblé, en priorité par les
-              pilotes destructeurs. Sans pilote, il reste une cible passive qui ne tire pas, mais
-              défend le secteur et bloque sa capture tant qu'il n'est pas détruit. Le tank réduit de
-              50 % les dégâts PdF et PdC reçus.
+              <strong>Pilotes Destructeurs</strong>. Sans pilote, il reste une cible passive qui ne
+              tire pas, mais défend le secteur et bloque sa capture tant qu'il n'est pas détruit. Le
+              tank réduit de 50 % les dégâts PdF et PdC reçus.
             </li>
             <li>
               <strong>Ciblage aérien</strong> — un véhicule aérien (hélicoptère, avion de transport)
@@ -660,9 +760,10 @@
             <li><strong>Personnages</strong> — Attaque des personnages.</li>
           </ol>
           <p class="text">
-            Sans pilote destructeur, chaque frappe choisit à 50 % un véhicule ou une unité ennemie
-            (et bascule sur l'autre catégorie si elle est vide) ; un pilote destructeur vise toujours
-            les véhicules en premier. Dans la catégorie choisie, la cible la plus exposée encaisse :
+            Sans <strong>Pilote Destructeur</strong>, chaque frappe choisit à 50 % un véhicule ou une
+            unité ennemie (et bascule sur l'autre catégorie si elle est vide) ; un
+            <strong>Pilote Destructeur</strong> vise toujours les véhicules en premier. Dans la
+            catégorie choisie, la cible la plus exposée encaisse :
             la moins expérimentée puis la plus faible pour les unités (défense, puis attaque), la plus
             faible pour les véhicules. Ordre d'exposition des non-véhicules :
             <strong>unités → Banque → Cache d'armes → QG → personnage</strong>.
@@ -715,6 +816,14 @@
             l'emporte et capture les bâtiments des autres camps. Sinon, personne ne l'emporte et
             aucun bâtiment n'est capturé. Un affrontement à exactement deux camps suit les règles
             classiques ci-dessus.
+          </p>
+          <p class="text">
+            Un sniper d'un joueur ni attaquant, ni défenseur, ni allié de l'un des deux peut viser
+            ce secteur : le duel devient une <strong>impasse à trois camps</strong>. Le troisième
+            camp C ne rejoint le cercle qu'avec ses snipers — A frappe B, B tire sur C, C tire sur
+            A —, ne peut ni gagner ni capturer, et son ordre est annulé s'il n'a aucun sniper
+            disponible. Si B n'a pas de sniper, sa PdF inutilisée est reportée sur A en phase PdC.
+            Pour plus de clarifications, demander au MJ.
           </p>
         </mat-expansion-panel>
 

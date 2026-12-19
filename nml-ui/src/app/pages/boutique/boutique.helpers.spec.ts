@@ -223,7 +223,7 @@ describe('boutique.helpers — résumés compacts', () => {
 
   it('equipmentClassLabel donne le libellé FR de la 1re classe', () => {
     expect(equipmentClassLabel(eq('X', 1, 'FIREARM', 'PILOTE_DESTRUCTEUR'))).toBe(
-      'Pilote destructeur',
+      'Pilote Destructeur',
     );
   });
 

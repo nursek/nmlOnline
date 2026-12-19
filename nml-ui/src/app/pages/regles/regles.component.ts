@@ -14,7 +14,6 @@ import { MatAccordion, MatExpansionModule, MatExpansionPanel } from '@angular/ma
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { RouterLink } from '@angular/router';
 import { unitClassLabel } from '../../core/labels';
 import { normaliserTexte, occurrences } from '../../core/recherche-texte';
 import { SALE_MAX_QUANTITY, SALE_MULTIPLIERS, saleValue } from '../../core/sale-multiplier';
@@ -86,14 +85,7 @@ function formatNombre(valeur: number): string {
 @Component({
   selector: 'app-regles',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    MatButtonModule,
-    MatExpansionModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
-    RouterLink,
-  ],
+  imports: [MatButtonModule, MatExpansionModule, MatFormFieldModule, MatIconModule, MatInputModule],
   templateUrl: './regles.component.html',
   styleUrls: ['./regles.component.scss'],
 })
@@ -104,6 +96,7 @@ export class ReglesComponent {
     { id: 'stats', label: 'Statistiques des unités', icon: 'insights' },
     { id: 'niveaux', label: 'Niveaux et évolution', icon: 'military_tech' },
     { id: 'classes', label: 'Classes', icon: 'badge' },
+    { id: 'tir-a-distance', label: 'Tir à distance', icon: 'gps_fixed' },
     { id: 'recrutement', label: 'Recrutement des unités', icon: 'person_add' },
     { id: 'deplacements', label: 'Déplacements', icon: 'directions_walk' },
     { id: 'vehicules', label: 'Véhicules', icon: 'directions_car' },

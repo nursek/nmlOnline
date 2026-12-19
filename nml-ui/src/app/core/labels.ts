@@ -15,7 +15,7 @@ export const UNIT_CLASS_LABELS: Readonly<Record<string, string>> = {
   MASTODONTE: 'Mastodonte',
   TIREUR: 'Tireur',
   SNIPER: 'Sniper',
-  PILOTE_DESTRUCTEUR: 'Pilote destructeur',
+  PILOTE_DESTRUCTEUR: 'Pilote Destructeur',
 };
 
 export const UNIT_CLASS_ORDER: Readonly<Record<string, number>> = {
