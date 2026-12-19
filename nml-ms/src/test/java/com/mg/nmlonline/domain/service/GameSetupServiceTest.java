@@ -12,12 +12,16 @@ import com.mg.nmlonline.domain.model.unit.GameCharacter;
 import com.mg.nmlonline.domain.model.unit.Unit;
 import com.mg.nmlonline.domain.model.unit.UnitClass;
 import com.mg.nmlonline.domain.model.user.User;
+import com.mg.nmlonline.domain.model.vehicle.Vehicle;
+import com.mg.nmlonline.domain.model.vehicle.VehicleType;
 import com.mg.nmlonline.infrastructure.repository.UnitRepository;
+import com.mg.nmlonline.infrastructure.repository.VehicleRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -42,6 +46,8 @@ class GameSetupServiceTest {
     private GameCharacterService gameCharacterService;
     @Autowired
     private UnitRepository unitRepository;
+    @Autowired
+    private VehicleRepository vehicleRepository;
     @Autowired
     private UserService userService;
 
@@ -227,6 +233,87 @@ class GameSetupServiceTest {
 
         assertThrows(IllegalStateException.class,
                 () -> gameSetupService.startGame(draft.board().getId()));
+    }
+
+    @Test
+    @DisplayName("L'ajustement des secteurs vérifie toutes les règles de préparation")
+    void adjustStartingSectorsEnforcesConstraints() {
+        Draft draft = createTemplate(List.of(1, 2), "Ajust", null);
+        Long boardId = draft.board().getId();
+        Long playerId = draft.dto().getId();
+        User account = linkAccount(draft.dto());
+        PlayerDto other = gameSetupService.createTemplatePlayer(boardId,
+                new AdminTemplatePlayerRequestDto("Autre" + UUID.randomUUID(), "ORKS",
+                        List.of(3), null, null));
+        User otherAccount = createAccount();
+        adminService.linkAccount(other.getId(), otherAccount.getUsername());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> gameSetupService.assignStartingSectors(boardId, playerId,
+                        List.of(1, 2, 3, 4)));
+        assertThrows(IllegalArgumentException.class,
+                () -> gameSetupService.assignStartingSectors(boardId, playerId, List.of(99)));
+        assertThrows(IllegalArgumentException.class,
+                () -> gameSetupService.assignStartingSectors(boardId, playerId, List.of(3)));
+        assertThrows(IllegalArgumentException.class,
+                () -> gameSetupService.assignStartingSectors(boardId, playerId,
+                        Arrays.asList(1, null)));
+        Draft otherBoard = createTemplate(List.of(1), "AutrePartie", null);
+        assertThrows(IllegalArgumentException.class,
+                () -> gameSetupService.assignStartingSectors(boardId, otherBoard.dto().getId(),
+                        List.of(1)));
+
+        Board board = boardService.getBoardById(boardId).orElseThrow();
+        assertEquals(List.of(1, 2), board.getSectorsByOwner(playerId).stream()
+                .map(Sector::getNumber).toList());
+        assertEquals(List.of(3), board.getSectorsByOwner(other.getId()).stream()
+                .map(Sector::getNumber).toList());
+
+        preparationService.setReady(account.getId(), boardId, true);
+        gameSetupService.assignStartingSectors(boardId, playerId, List.of(2, 1));
+        assertTrue(playerService.findById(playerId).orElseThrow().isPreparationReady());
+
+        preparationService.distributeUnits(account.getId(), boardId, 2, 1, List.of("LEGER"));
+        preparationService.setReady(account.getId(), boardId, true);
+        assertThrows(IllegalStateException.class,
+                () -> gameSetupService.assignStartingSectors(boardId, playerId, List.of(1)));
+        preparationService.unplaceUnits(account.getId(), boardId, 2, 1, List.of("LEGER"));
+
+        Player player = playerService.findById(playerId).orElseThrow();
+        Building building = player.getBuildings().getFirst();
+        preparationService.placeBuilding(account.getId(), boardId, building.getId(), 2);
+        preparationService.setReady(account.getId(), boardId, true);
+        assertThrows(IllegalStateException.class,
+                () -> gameSetupService.assignStartingSectors(boardId, playerId, List.of(1)));
+        preparationService.unplaceBuilding(account.getId(), boardId, building.getId());
+
+        preparationService.placeCharacter(account.getId(), boardId, 2);
+        preparationService.setReady(account.getId(), boardId, true);
+        assertThrows(IllegalStateException.class,
+                () -> gameSetupService.assignStartingSectors(boardId, playerId, List.of(1)));
+        preparationService.unplaceCharacter(account.getId(), boardId);
+
+        Sector sector2 = board.getSector(2);
+        Vehicle vehicle = new Vehicle(VehicleType.TOURELLE, playerId);
+        vehicle.setSector(sector2);
+        sector2.getVehicles().add(vehicle);
+        vehicleRepository.save(vehicle);
+        preparationService.setReady(account.getId(), boardId, true);
+        assertThrows(IllegalStateException.class,
+                () -> gameSetupService.assignStartingSectors(boardId, playerId, List.of(1)));
+        sector2.getVehicles().remove(vehicle);
+        vehicle.setSector(null);
+        vehicleRepository.save(vehicle);
+
+        preparationService.setReady(account.getId(), boardId, true);
+        gameSetupService.assignStartingSectors(boardId, playerId, List.of(1));
+        assertFalse(playerService.findById(playerId).orElseThrow().isPreparationReady());
+        assertEquals(List.of(1), boardService.getBoardById(boardId).orElseThrow()
+                .getSectorsByOwner(playerId).stream().map(Sector::getNumber).toList());
+
+        gameSetupService.startGame(boardId);
+        assertThrows(IllegalStateException.class,
+                () -> gameSetupService.assignStartingSectors(boardId, playerId, List.of(2)));
     }
 
     private static long countBySectorAndClass(List<Unit> units, int sectorNumber,

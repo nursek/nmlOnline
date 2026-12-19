@@ -82,4 +82,12 @@ describe('StartingSectorsDialogComponent', () => {
     page.cancel();
     expect(dialogRef.close).toHaveBeenLastCalledWith();
   });
+
+  it('autorise la libération complète des secteurs', () => {
+    const page = component();
+    page.toggle(1, false);
+
+    page.save();
+    expect(dialogRef.close).toHaveBeenCalledWith([]);
+  });
 });

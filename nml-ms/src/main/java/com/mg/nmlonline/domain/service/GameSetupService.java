@@ -267,23 +267,31 @@ public class GameSetupService {
                 throw new IllegalArgumentException("Le secteur " + number + " est déjà occupé");
             }
         }
-        for (Sector owned : board.getSectorsByOwner(player.getId())) {
+        List<Sector> ownedSectors = board.getSectorsByOwner(player.getId());
+        for (Sector owned : ownedSectors) {
             if (!selected.contains(owned.getNumber()) && hasEntities(owned, player)) {
                 throw new IllegalStateException(
                         "Le joueur a déjà des entités sur le secteur " + owned.getNumber());
             }
         }
-        for (Sector owned : board.getSectorsByOwner(player.getId())) {
+        boolean changed = ownedSectors.size() != selected.size()
+                || ownedSectors.stream()
+                .map(Sector::getNumber)
+                .anyMatch(number -> !selected.contains(number));
+        for (Sector owned : ownedSectors) {
             owned.setOwnerAndColor(null, null);
         }
         for (Integer number : selected) {
             board.assignOwner(number, player.getId(), "#ffffff");
         }
+        if (changed) {
+            player.setPreparationReady(false);
+        }
     }
 
     private boolean hasEntities(Sector sector, Player player) {
         if (!sector.getArmy().isEmpty() || !sector.getBuildings().isEmpty()
-                || !sector.getVehicles().isEmpty()) {
+                || !sector.getVehicles().isEmpty() || !sector.getCharacters().isEmpty()) {
             return true;
         }
         return player.getCharacter() != null && player.getCharacter().getSector() != null

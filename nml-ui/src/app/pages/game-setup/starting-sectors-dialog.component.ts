@@ -22,7 +22,8 @@ export interface StartingSectorsData {
     <h2 mat-dialog-title>Secteurs de départ — {{ data.playerName }}</h2>
     <mat-dialog-content>
       <p class="hint">
-        Choisissez 1 à 3 secteurs libres. Les spots du preset sont des groupes conseillés.
+        Choisissez 1 à 3 secteurs libres (0 libère les secteurs, mais il en faut au moins 1 pour
+        démarrer). Les spots du preset sont des groupes conseillés.
       </p>
 
       @if (data.spots.length > 0) {
@@ -44,6 +45,9 @@ export interface StartingSectorsData {
         <strong>{{ selected().size }} secteur(s)</strong>
         @if (selected().size > 3) {
           <span class="error">Maximum 3.</span>
+        }
+        @if (selected().size === 0) {
+          <span class="error">Aucun secteur : la partie ne pourra pas démarrer.</span>
         }
       </div>
 

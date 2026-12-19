@@ -577,7 +577,10 @@ purchases, orders, movement, harvest, exchanges and normal unit deployment are r
 `PreparationPhaseFilter`. Players place their character, buildings and units themselves through
 the preparation endpoints; an element left unplaced at start falls back to the player's first
 sector, and remaining units are classified `LEGER` and join the HQ reserve. Accounts can only be
-linked, and starting sectors changed, while the board is still in preparation. Exchange offers
+linked, and starting sectors changed, while the board is still in preparation. A sector holding
+placed elements cannot be removed until placement is reset, changing starting sectors clears the
+player's ready flag, and a player may temporarily have no sector while adjusting but needs at
+least one to start. Exchange offers
 also stay closed until turn 2.
 
 Ready-to-use players are created by `POST /api/admin/players/template`; accounts are linked with
